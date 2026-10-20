@@ -14,7 +14,15 @@ from typing import Any, Protocol
 import typer
 
 from cluelee.config import ConfigError, load_config
-from cluelee.overlay.panel import OverlayOptions, Rect, ensure_accessory_app
+from cluelee.overlay.panel import (
+    JsonPositionStore,
+    OverlayOptions,
+    Rect,
+    choose_screen,
+    default_origin,
+    ensure_accessory_app,
+    remove_legacy_defaults,
+)
 
 app = typer.Typer(help="Stealth overlay tools.", no_args_is_help=True)
 
@@ -97,6 +105,28 @@ def _options(ctx: typer.Context) -> OverlayOptions:
     except ConfigError as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
+
+
+@app.command("reset-position")
+def reset_position(ctx: typer.Context) -> None:
+    """Forget the saved overlay position and say where it will appear next launch."""
+    from cluelee.overlay.panel import _pointer_location, _screens
+
+    options = _options(ctx)
+    store = JsonPositionStore()
+    had = store.load() is not None
+    store.clear()
+    remove_legacy_defaults()
+    screens = _screens()
+    screen = choose_screen(options.display, screens, _pointer_location())
+    x, y = default_origin((float(options.width), float(options.max_height)), screen.frame)
+    typer.echo(
+        ("Deleted saved position. " if had else "No saved position. ")
+        + (
+            f"Next launch: top-right of the {options.display} display "
+            f"(display {screen.display_id}, origin {x:.0f},{y:.0f})."
+        )
+    )
 
 
 @app.command()

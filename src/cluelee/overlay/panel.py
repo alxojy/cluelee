@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal, Protocol
 
 import objc
@@ -13,6 +16,8 @@ from AppKit import (
     NSApplicationActivationPolicyAccessory,
     NSBackingStoreBuffered,
     NSColor,
+    NSCursor,
+    NSEvent,
     NSFloatingWindowLevel,
     NSPanel,
     NSScreen,
@@ -32,12 +37,14 @@ from AppKit import (
     NSWindowStyleMaskNonactivatingPanel,
 )
 from Foundation import NSMakeRect, NSObject, NSUserDefaults
+from Quartz import CGDisplayIsBuiltin
 
 from cluelee.config import OverlayConfig
 
 log = logging.getLogger(__name__)
 
 ORIGIN_DEFAULTS_KEY = "com.cluelee.overlay.origin"
+POSITION_FILE = "overlay.json"
 STATUS_LINE_HEIGHT = 28.0
 SCREEN_MARGIN = 20.0
 
@@ -45,6 +52,7 @@ CallOnMain = Callable[[Callable[[], None]], None]
 Rect = tuple[float, float, float, float]  # x, y, width, height (Cocoa coordinates)
 Point = tuple[float, float]
 Level = Literal["floating", "screensaver"]
+DisplayChoice = Literal["builtin", "main", "pointer"]
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,7 @@ class OverlayOptions:
     font_size: int = 14
     click_through: bool = False
     level: Level = "screensaver"
+    display: DisplayChoice = "builtin"
     hide_from_capture: bool = True  # not user-configurable; tests/debugging only
 
     @classmethod
@@ -66,38 +75,94 @@ class OverlayOptions:
             font_size=section.font_size,
             click_through=section.click_through,
             level=section.level,
+            display=section.display,
         )
 
 
-class OriginStore(Protocol):
-    def load(self) -> Point | None: ...
+@dataclass(frozen=True)
+class Screen:
+    display_id: int
+    frame: Rect  # visibleFrame, Cocoa coordinates
+    builtin: bool = False
 
-    def save(self, origin: Point) -> None: ...
+
+@dataclass(frozen=True)
+class SavedPosition:
+    origin: Point
+    display_id: int | None = None
 
 
-class DefaultsOriginStore:
-    """Persists the origin in NSUserDefaults as "x,y"."""
+class PositionStore(Protocol):
+    def load(self) -> SavedPosition | None: ...
 
-    def load(self) -> Point | None:
-        raw = NSUserDefaults.standardUserDefaults().stringForKey_(ORIGIN_DEFAULTS_KEY)
-        if not raw:
-            return None
+    def save(self, position: SavedPosition) -> None: ...
+
+    def clear(self) -> None: ...
+
+
+def support_dir() -> Path:
+    """`~/Library/Application Support/Cluelee` (override with CLUELEE_SUPPORT_DIR for tests)."""
+    override = os.environ.get("CLUELEE_SUPPORT_DIR")
+    if override:
+        return Path(override)
+    return Path.home() / "Library" / "Application Support" / "Cluelee"
+
+
+def remove_legacy_defaults() -> None:
+    """Drop the origin once kept in NSUserDefaults (domain `python`, shared by every script)."""
+    defaults = NSUserDefaults.standardUserDefaults()
+    if defaults.objectForKey_(ORIGIN_DEFAULTS_KEY) is not None:
+        defaults.removeObjectForKey_(ORIGIN_DEFAULTS_KEY)
+
+
+class JsonPositionStore:
+    """Persists {"x", "y", "display_id"} in `<support dir>/overlay.json`."""
+
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path or support_dir() / POSITION_FILE
+
+    def load(self) -> SavedPosition | None:
         try:
-            x, y = (float(p) for p in str(raw).split(","))
-        except ValueError:
+            data = json.loads(self.path.read_text())
+            display = data.get("display_id")
+            return SavedPosition(
+                (float(data["x"]), float(data["y"])), int(display) if display is not None else None
+            )
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return None
-        return (x, y)
 
-    def save(self, origin: Point) -> None:
-        NSUserDefaults.standardUserDefaults().setObject_forKey_(
-            f"{origin[0]},{origin[1]}", ORIGIN_DEFAULTS_KEY
-        )
+    def save(self, position: SavedPosition) -> None:
+        payload = {
+            "x": position.origin[0],
+            "y": position.origin[1],
+            "display_id": position.display_id,
+        }
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(payload))
+        except OSError as e:
+            log.warning("could not save overlay position: %s", e)
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
 
 
 def default_origin(size: tuple[float, float], main_screen: Rect) -> Point:
     """Top-right of `main_screen` (a visible frame)."""
     x, y, w, h = main_screen
     return (x + w - size[0] - SCREEN_MARGIN, y + h - size[1] - SCREEN_MARGIN)
+
+
+def _overlap(origin: Point, size: tuple[float, float], screen: Rect) -> float:
+    sx, sy, sw, sh = screen
+    dx = min(origin[0] + size[0], sx + sw) - max(origin[0], sx)
+    dy = min(origin[1] + size[1], sy + sh) - max(origin[1], sy)
+    return max(0.0, dx) * max(0.0, dy)
+
+
+def _clamp_to(origin: Point, size: tuple[float, float], screen: Rect) -> Point:
+    sx, sy, sw, sh = screen
+    return (max(sx, min(origin[0], sx + sw - size[0])), max(sy, min(origin[1], sy + sh - size[1])))
 
 
 def clamp_origin(origin: Point | None, size: tuple[float, float], screens: Sequence[Rect]) -> Point:
@@ -109,19 +174,43 @@ def clamp_origin(origin: Point | None, size: tuple[float, float], screens: Seque
     main = screens[0]
     if origin is None:
         return default_origin(size, main)
-    w, h = size
-
-    def overlap(screen: Rect) -> float:
-        sx, sy, sw, sh = screen
-        dx = min(origin[0] + w, sx + sw) - max(origin[0], sx)
-        dy = min(origin[1] + h, sy + sh) - max(origin[1], sy)
-        return max(0.0, dx) * max(0.0, dy)
-
-    best = max(screens, key=overlap)
-    if overlap(best) == 0.0:
+    best = max(screens, key=lambda s: _overlap(origin, size, s))
+    if _overlap(origin, size, best) == 0.0:
         return default_origin(size, main)
-    sx, sy, sw, sh = best
-    return (max(sx, min(origin[0], sx + sw - w)), max(sy, min(origin[1], sy + sh - h)))
+    return _clamp_to(origin, size, best)
+
+
+def choose_screen(
+    choice: DisplayChoice, screens: Sequence[Screen], pointer: Point | None
+) -> Screen:
+    """`screens` has the main screen first."""
+    if choice == "builtin":
+        for screen in screens:
+            if screen.builtin:
+                return screen
+    elif choice == "pointer" and pointer is not None:
+        for screen in screens:
+            x, y, w, h = screen.frame
+            if x <= pointer[0] < x + w and y <= pointer[1] < y + h:
+                return screen
+    return screens[0]
+
+
+def resolve_origin(
+    saved: SavedPosition | None,
+    size: tuple[float, float],
+    screens: Sequence[Screen],
+    choice: DisplayChoice,
+    pointer: Point | None = None,
+) -> Point:
+    """Where to put the panel: the saved spot if its display is still there, else `choice`."""
+    if saved is not None:
+        connected = {s.display_id for s in screens}
+        if saved.display_id is None or saved.display_id in connected:
+            best = max(screens, key=lambda s: _overlap(saved.origin, size, s.frame))
+            if _overlap(saved.origin, size, best.frame) > 0.0:
+                return _clamp_to(saved.origin, size, best.frame)
+    return default_origin(size, choose_screen(choice, screens, pointer).frame)
 
 
 def ensure_accessory_app() -> Any:
@@ -140,10 +229,25 @@ class OverlayPanel(NSPanel):  # type: ignore[misc]
 
 
 class _DragHandle(NSView):  # type: ignore[misc]
-    """Transparent strip over the status line; dragging it moves the (non-key) panel."""
+    """Transparent strip over the status line; dragging it moves the (non-key) panel.
+
+    `mouseDownCanMoveWindow` alone does not move a non-activating, non-key panel, so the drag
+    is started explicitly.
+    """
 
     def mouseDownCanMoveWindow(self) -> bool:
         return True
+
+    def acceptsFirstMouse_(self, _event: object) -> bool:
+        return True
+
+    def mouseDown_(self, event: Any) -> None:
+        window = self.window()
+        if window is not None:
+            window.performWindowDragWithEvent_(event)
+
+    def resetCursorRects(self) -> None:
+        self.addCursorRect_cursor_(self.bounds(), NSCursor.openHandCursor())
 
 
 class _MoveObserver(NSObject):  # type: ignore[misc]
@@ -158,12 +262,24 @@ class _MoveObserver(NSObject):  # type: ignore[misc]
         self._callback()
 
 
-def _screen_frames() -> list[Rect]:
-    frames: list[Rect] = []
+def _screens() -> list[Screen]:
+    screens: list[Screen] = []
     for screen in NSScreen.screens():
         f = screen.visibleFrame()
-        frames.append((f.origin.x, f.origin.y, f.size.width, f.size.height))
-    return frames
+        number = int(screen.deviceDescription()["NSScreenNumber"])
+        screens.append(
+            Screen(
+                number,
+                (f.origin.x, f.origin.y, f.size.width, f.size.height),
+                bool(CGDisplayIsBuiltin(number)),
+            )
+        )
+    return screens
+
+
+def _pointer_location() -> Point:
+    p = NSEvent.mouseLocation()
+    return (p.x, p.y)
 
 
 class OverlayWindow:
@@ -173,18 +289,24 @@ class OverlayWindow:
         self,
         options: OverlayOptions,
         call_on_main: CallOnMain,
-        origin_store: OriginStore | None = None,
-        screen_frames: Callable[[], list[Rect]] = _screen_frames,
+        position_store: PositionStore | None = None,
+        screens: Callable[[], list[Screen]] = _screens,
+        pointer: Callable[[], Point] = _pointer_location,
     ) -> None:
         self.options = options
         self._call_on_main = call_on_main
-        self._origin_store: OriginStore = origin_store or DefaultsOriginStore()
-        self._screen_frames = screen_frames
+        if position_store is None:
+            remove_legacy_defaults()
+            position_store = JsonPositionStore()
+        self._store: PositionStore = position_store
+        self._screens = screens
+        self._pointer = pointer
         self._visible = False
         self._restoring = False
         self._js_runner: Callable[[str], None] | None = None
         self.panel: Any = None
         self.effect_view: Any = None
+        self.drag_handle: Any = None
         self._observer: Any = None
         self._build()
 
@@ -231,27 +353,30 @@ class OverlayWindow:
         self.panel = panel
         self.effect_view = effect
         self.add_drag_handle()
-        self._place(self._origin_store.load())
+        self._place(self._store.load())
 
         self._observer = _MoveObserver.alloc().initWithCallback_(self._on_moved)
         panel.setDelegate_(self._observer)
 
     def add_drag_handle(self) -> None:
-        o = self.options
+        bounds = self.effect_view.bounds()  # the panel's real size, not max_height
         handle = _DragHandle.alloc().initWithFrame_(
-            NSMakeRect(0, o.max_height - STATUS_LINE_HEIGHT, o.width, STATUS_LINE_HEIGHT)
+            NSMakeRect(
+                0, bounds.size.height - STATUS_LINE_HEIGHT, bounds.size.width, STATUS_LINE_HEIGHT
+            )
         )
         handle.setAutoresizingMask_(2 | 8)  # width-sizable, min-Y margin (pinned to top)
-        self.effect_view.addSubview_(handle)
+        self.effect_view.addSubview_(handle)  # added last: above the web view
+        self.drag_handle = handle
 
     def _size(self) -> tuple[float, float]:
         return (float(self.options.width), float(self.options.max_height))
 
-    def _place(self, saved: Point | None) -> None:
-        screens = self._screen_frames()
+    def _place(self, saved: SavedPosition | None) -> None:
+        screens = self._screens()
         if not screens:
             return
-        x, y = clamp_origin(saved, self._size(), screens)
+        x, y = resolve_origin(saved, self._size(), screens, self.options.display, self._pointer())
         self._restoring = True
         try:
             self.panel.setFrameOrigin_((x, y))
@@ -261,8 +386,12 @@ class OverlayWindow:
     def _on_moved(self) -> None:
         if self._restoring:
             return
-        origin = self.panel.frame().origin
-        self._origin_store.save((origin.x, origin.y))
+        frame = self.panel.frame()
+        origin = (frame.origin.x, frame.origin.y)
+        size = (frame.size.width, frame.size.height)
+        screens = self._screens()
+        display = max(screens, key=lambda s: _overlap(origin, size, s.frame), default=None)
+        self._store.save(SavedPosition(origin, display.display_id if display else None))
 
     # -- public API (any thread) ----------------------------------------------------------
 

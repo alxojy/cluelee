@@ -67,11 +67,23 @@ While no answer is shown the overlay SHALL display the last 3 transcript lines u
 - **THEN** the full transcript is shown, and firing it again shows the answer again
 
 ### Requirement: Position, size and appearance are configurable
-The overlay SHALL be draggable by its status line, SHALL restore its last position on launch (clamped onto a connected display), and SHALL honour `overlay.opacity`, `overlay.width`, `overlay.max_height` and `overlay.click_through`.
+The overlay SHALL be draggable by its status line without taking focus, SHALL place itself on the display chosen by `overlay.display` (`builtin` default, `main`, or `pointer`) at that display's top-right, SHALL restore its last position (stored with its display in `~/Library/Application Support/Cluelee/overlay.json`) on launch only if that display is connected and the position overlaps it, and SHALL honour `overlay.opacity`, `overlay.width`, `overlay.max_height` and `overlay.click_through`.
 
 #### Scenario: Monitor disconnected
 - **WHEN** the saved position was on an external monitor that is no longer connected
-- **THEN** the overlay opens fully on the main display
+- **THEN** the overlay opens fully on the display chosen by `overlay.display`
+
+#### Scenario: Built-in display with an external monitor
+- **WHEN** `overlay.display = "builtin"`, an external monitor is also connected, and there is no saved position
+- **THEN** the overlay opens at the top-right of the built-in display
+
+#### Scenario: Drag
+- **WHEN** the user drags the status line
+- **THEN** the panel moves and its position and display are saved, and focus does not change
+
+#### Scenario: Reset position
+- **WHEN** the user runs `cluelee overlay reset-position`
+- **THEN** the saved position is deleted and the command prints where the overlay will appear next launch
 
 #### Scenario: Click-through
 - **WHEN** `overlay.click_through = true`

@@ -43,6 +43,7 @@
 # max_height = 600
 # font_size = 14
 # click_through = false
+# display = "builtin"                    # builtin | main | pointer (where the overlay first appears)
 # level = "screensaver"                   # floating | screensaver (screensaver also covers full-screen apps)
 
 [screen]

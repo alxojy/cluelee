@@ -103,6 +103,7 @@ class OverlayConfig(_Section):
     font_size: int = 14
     click_through: bool = False
     level: Literal["floating", "screensaver"] = "screensaver"
+    display: Literal["builtin", "main", "pointer"] = "builtin"
 
 
 class ScreenConfig(_Section):
