@@ -134,5 +134,6 @@ def test_run_and_doctor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     # Feature doctor checks probe this machine's permissions; each feature tests its own.
     monkeypatch.setattr("cluelee.cli._doctor_checks", lambda: [])
     base = ["--config", str(tmp_path / "none.toml")]
-    assert "not wired yet" in CliRunner().invoke(app, [*base, "run"]).output
+    monkeypatch.setattr("cluelee.app.run", lambda settings, echo=False: 0)
+    assert CliRunner().invoke(app, [*base, "run"]).exit_code == 0
     assert CliRunner().invoke(app, [*base, "doctor"]).exit_code == 0

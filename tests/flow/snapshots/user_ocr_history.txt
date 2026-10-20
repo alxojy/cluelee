@@ -1,0 +1,16 @@
+<transcript>
+[00:00] them: Thanks for joining.
+[00:03] me: Happy to be here.
+[01:05] them: How would you reverse a linked list?
+</transcript>
+
+<screen_text>
+Text read from the user's screen (approximate OCR, layout may be lost):
+def reverse(head): ...
+</screen_text>
+
+<previous_answers>
+1. Iterate and flip each next pointer.
+</previous_answers>
+
+Answer the most recent question or request now.
