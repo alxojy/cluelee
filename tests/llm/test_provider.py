@@ -202,3 +202,72 @@ async def test_missing_key_is_auth_error(
     assert "ANTHROPIC_API_KEY" in exc.value.message
     assert "cluelee secrets set anthropic" in exc.value.message
     assert acompletion == []
+
+
+def test_debug_info_suppressed() -> None:
+    import litellm
+
+    assert litellm.suppress_debug_info is True
+
+
+async def test_reasoning_effort_default_sends_nothing(acompletion: Calls) -> None:
+    await collect(LiteLLMProvider(settings()), PROMPT)
+    assert "reasoning_effort" not in acompletion[0]
+
+
+async def test_reasoning_effort_passed(acompletion: Calls) -> None:
+    await collect(LiteLLMProvider(settings(reasoning_effort="low")), PROMPT)
+    assert acompletion[0]["reasoning_effort"] == "low"
+
+
+async def test_reasoning_effort_unsupported_retries_without(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import litellm
+
+    calls: list[dict[str, Any]] = []
+
+    async def fake(**kwargs: Any) -> FakeStream:
+        calls.append(kwargs)
+        if "reasoning_effort" in kwargs:
+            raise litellm.exceptions.UnsupportedParamsError("nope", "anthropic", "m")
+        return FakeStream(["ok"])
+
+    monkeypatch.setattr("litellm.acompletion", fake)
+    p = LiteLLMProvider(settings(reasoning_effort="high"))
+    assert await collect(p, PROMPT) == "ok"
+    assert len(calls) == 2 and "reasoning_effort" not in calls[1]
+
+
+async def test_midstream_503_before_first_chunk_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import litellm
+
+    class Failing(FakeStream):
+        async def __anext__(self) -> Any:
+            original = litellm.exceptions.ServiceUnavailableError("x", "anthropic", "m")
+            raise litellm.exceptions.MidStreamFallbackError(
+                "x", "m", "anthropic", original_exception=original
+            )
+
+    async def fake(**kwargs: Any) -> FakeStream:
+        return Failing([]) if kwargs["model"].startswith("anthropic") else FakeStream(["backup"])
+
+    monkeypatch.setattr("litellm.acompletion", fake)
+    p = LiteLLMProvider(settings(fallback_models=["deepseek/deepseek-chat"]))
+    assert await collect(p, PROMPT) == "backup"
+
+
+async def test_unavailable_without_fallback_reports_kind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import litellm
+
+    async def fake(**kwargs: Any) -> FakeStream:
+        raise litellm.exceptions.ServiceUnavailableError("x", "anthropic", "m")
+
+    monkeypatch.setattr("litellm.acompletion", fake)
+    with pytest.raises(LLMError) as exc:
+        await collect(LiteLLMProvider(settings()), PROMPT)
+    assert exc.value.kind == "unavailable"

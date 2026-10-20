@@ -10,6 +10,7 @@
 # first_token_timeout_s = 15
 # idle_timeout_s = 30
 # vision = "auto"                         # auto | on | off
+# reasoning_effort = "default"            # default (send nothing) | none | low | medium | high
 
 [transcription]
 # engine = "mlx-whisper"                  # mlx-whisper | faster-whisper | deepgram | openai
