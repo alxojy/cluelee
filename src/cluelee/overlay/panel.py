@@ -33,6 +33,8 @@ from AppKit import (
 )
 from Foundation import NSMakeRect, NSObject, NSUserDefaults
 
+from cluelee.config import OverlayConfig
+
 log = logging.getLogger(__name__)
 
 ORIGIN_DEFAULTS_KEY = "com.cluelee.overlay.origin"
@@ -49,20 +51,22 @@ Level = Literal["floating", "screensaver"]
 class OverlayOptions:
     opacity: float = 0.9
     width: int = 420
-    max_height: int = 360
+    max_height: int = 600
     font_size: int = 14
     click_through: bool = False
     level: Level = "screensaver"
-    hide_from_capture: bool = True
+    hide_from_capture: bool = True  # not user-configurable; tests/debugging only
 
     @classmethod
-    def from_settings(cls, section: object) -> OverlayOptions:
-        """Build from `Settings.overlay`; keys the config section lacks keep their defaults."""
-        base = cls()
-        values: dict[str, Any] = {}
-        for name in cls.__dataclass_fields__:
-            values[name] = getattr(section, name, getattr(base, name))
-        return cls(**values)
+    def from_settings(cls, section: OverlayConfig) -> OverlayOptions:
+        return cls(
+            opacity=section.opacity,
+            width=section.width,
+            max_height=section.max_height,
+            font_size=section.font_size,
+            click_through=section.click_through,
+            level=section.level,
+        )
 
 
 class OriginStore(Protocol):

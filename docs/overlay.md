@@ -28,11 +28,10 @@ terminal that runs it (detected with `CGPreflightScreenCaptureAccess`).
 |---|---|---|
 | `opacity` | `0.9` | Window alpha |
 | `width` | `420` | Panel width in points |
-| `max_height` | `360` | Panel height in points; the answer scrolls inside |
+| `max_height` | `600` | Panel height in points; the answer scrolls inside |
 | `font_size` | `14` | Answer font size |
 | `click_through` | `false` | Clicks pass to the window beneath |
 | `level` | `"screensaver"` | `"screensaver"` (over full-screen apps) or `"floating"` |
-| `hide_from_capture` | `true` | Set `false` only for debugging |
 
 Drag the status line to move the panel; the position is remembered (`NSUserDefaults`
 `com.cluelee.overlay.origin`) and clamped onto a connected display on launch.
