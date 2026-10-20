@@ -73,4 +73,4 @@ Feature docs: [llm](docs/llm.md), [transcription](docs/transcription.md), [hotke
 
 ## Live checks
 
-Checks that need real hardware, permissions or API keys run with `CLUELEE_LIVE=1 uv run pytest -m live`; see [`.claude/skills/macos-live-check/SKILL.md`](.claude/skills/macos-live-check/SKILL.md).
+Checks that need real hardware, permissions or API keys run with `CLUELEE_LIVE=1 uv run pytest -m live`; see [`.claude/skills/macos-live-check/SKILL.md`](.claude/skills/macos-live-check/SKILL.md). To check the full flow end to end (spoken question, synthetic brightness press, streamed answer), follow [`.claude/skills/live-answer-test/SKILL.md`](.claude/skills/live-answer-test/SKILL.md).

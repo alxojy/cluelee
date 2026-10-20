@@ -32,6 +32,7 @@ When implementing more than one OpenSpec change, split the work across Orca orch
 - All workers share one physical Mac. Live checks that grab global state (event taps on the brightness keys, the overlay, audio playback via `afplay`, screen recordings) collide when run at once, so a worker asks the coordinator (`question`) before starting one and the coordinator grants them one at a time.
 - Coordinator messages sent with `orca orchestration send` don't interrupt a running worker. Workers must run `orca orchestration check` before any live run (LLM calls with real keys, hardware checks), not only before `worker_done`.
 - LLM live runs use the cheapest model that exercises the path; keep each live run to a handful of requests.
+- For an end-to-end answer check, use the `live-answer-test` skill. It plays a spoken question and posts a synthetic brightness-up, so nobody needs to be at the Mac.
 
 ## Subagent model
 
