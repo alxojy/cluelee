@@ -16,9 +16,9 @@
 ## 3. Onboarding and packaging
 
 - [x] 3.1 Implement `onboarding.py` permission steps (only permissions required by config); verify unit tests for which steps are produced per config
-- [ ] 3.2 Add `packaging/` py2app config, Info.plist (`LSUIElement`, usage strings, bundle id), `make app` producing `dist/Cluelee.app` ad-hoc signed; verify `make app` succeeds and `plutil -p dist/Cluelee.app/Contents/Info.plist` shows `LSUIElement => 1`
+- [x] 3.2 Add `packaging/` py2app config, Info.plist (`LSUIElement`, usage strings, bundle id), `make app` producing `dist/Cluelee.app` ad-hoc signed; verify `make app` succeeds and `plutil -p dist/Cluelee.app/Contents/Info.plist` shows `LSUIElement => 1`
 - [x] 3.3 Implement `app.launch_at_login` via SMAppService; verify unit test with SMAppService mocked
-- [ ] 3.4 README: quickstart (install, `make app`, first run, permissions), usage (keys, profiles, context file), troubleshooting via `doctor`; verify quickstart commands run as written
+- [x] 3.4 README: quickstart (install, `make app`, first run, permissions), usage (keys, profiles, context file), troubleshooting via `doctor`; verify quickstart commands run as written
 
 ## 4. E2E verification
 
