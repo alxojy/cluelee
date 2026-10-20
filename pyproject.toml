@@ -1,0 +1,77 @@
+[project]
+name = "cluelee"
+version = "0.1.0"
+description = "A macOS clone of Cluely: live transcript + hotkey LLM answers in a screen-share-invisible overlay"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pyobjc-core",
+    "pyobjc-framework-Cocoa",
+    "pyobjc-framework-Quartz",
+    "pyobjc-framework-ScreenCaptureKit",
+    "pyobjc-framework-AVFoundation",
+    "pyobjc-framework-WebKit",
+    "pyobjc-framework-Vision",
+    "pyobjc-framework-ServiceManagement",
+    "pydantic",
+    "pydantic-settings",
+    "typer",
+    "keyring",
+    "structlog",
+    "litellm",
+    "numpy",
+    "soxr",
+    "silero-vad",
+    "onnxruntime",
+    "mlx-whisper",
+    "websockets",
+]
+
+[project.optional-dependencies]
+cpu-whisper = ["faster-whisper"]
+
+[project.scripts]
+cluelee = "cluelee.cli:app"
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-asyncio",
+    "aiohttp",
+    "py2app",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cluelee"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = [
+    "AppKit", "Foundation", "Quartz", "Quartz.*", "ScreenCaptureKit", "AVFoundation",
+    "WebKit", "Vision", "ServiceManagement", "PyObjCTools", "PyObjCTools.*", "objc",
+    "CoreFoundation", "libdispatch", "CoreMedia", "keyring", "keyring.*",
+    "litellm", "soxr", "silero_vad", "onnxruntime", "mlx_whisper", "faster_whisper",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = ["live: needs real hardware, macOS permissions or API keys; runs only with CLUELEE_LIVE=1"]
