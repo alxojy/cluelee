@@ -22,7 +22,7 @@
 
 ## 4. E2E verification
 
-- [ ] 4.1 `make verify` passes; paste tail into PR
+- [x] 4.1 `make verify` passes; paste tail into PR
 - [ ] 4.2 Live, terminal mode (needs all three permissions and an LLM key; run `orca orchestration check` first): `uv run cluelee doctor` all green; `uv run cluelee run`, play `tests/fixtures/interview_question.wav` with `afplay`, press brightness-up; record time to `Thinking…` and to first token and paste the answer as echoed by `--echo` (normal screenshots exclude the overlay by design)
 - [ ] 4.3 Live, app mode: `make app && open dist/Cluelee.app`; confirm onboarding names "Cluelee", no Dock icon, answer works, and a Zoom/QuickTime full-screen recording during an answer does not show the overlay; attach the recording frame
 - [ ] 4.4 Repeat 4.2 with `CLUELEE_LLM__MODEL=deepseek/deepseek-chat` and `screen.mode=auto` to confirm OCR path and provider swap; paste output
