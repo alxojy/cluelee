@@ -14,7 +14,7 @@ make verify      # ruff, mypy --strict, pytest (headless, no keys or permissions
 
 Settings resolve from defaults, then `~/.config/cluelee/config.toml` (or `--config <path>`), then `CLUELEE_*` env vars (`CLUELEE_LLM__MODEL=...`). See [`config.example.toml`](config.example.toml). `uv run cluelee config show` prints the effective settings with keys redacted.
 
-API keys never go in the file: use the provider's env var (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `OPENAI_API_KEY`) or `uv run cluelee secrets set <provider>` (macOS Keychain).
+API keys never go in the config file. Use, in order of precedence: the provider's env var (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, ...), a git-ignored `secrets.ini` in the repo (`cp secrets.example.ini secrets.ini && chmod 600 secrets.ini`, then fill in `[keys]`), or `uv run cluelee secrets set <provider>` (macOS Keychain).
 
 Pick the model with one string, `llm.model = "<provider>/<model-id>"`:
 
