@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="highlight-dark.css">
+<style>
+  :root { --font-size: 14px; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    font: var(--font-size)/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color: #f2f2f2; -webkit-user-select: text;
+  }
+  #status {
+    flex: none; padding: 6px 12px; font-size: 11px; color: #b8b8b8;
+    border-bottom: 1px solid rgba(255,255,255,.12);
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  #status .error { color: #ff8a80; }
+  #status .model { opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #content { flex: 1; overflow-y: auto; padding: 8px 12px 12px; word-wrap: break-word; }
+  #content > :first-child { margin-top: 0; }
+  #content h1, #content h2, #content h3 { font-size: 1.1em; margin: .8em 0 .3em; }
+  #content p, #content ul, #content ol { margin: .4em 0; }
+  code { font: 0.9em ui-monospace, Menlo, monospace; background: rgba(255,255,255,.12);
+         padding: 1px 4px; border-radius: 4px; }
+  pre { margin: .6em 0; padding: 8px 10px; border-radius: 6px; background: rgba(0,0,0,.45);
+        overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  pre code.hljs { background: none; padding: 0; }
+  #content::-webkit-scrollbar { width: 6px; }
+  #content::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
+</style>
+<script src="marked.min.js"></script>
+<script src="highlight.min.js"></script>
+</head>
+<body>
+<div id="status"><span id="status-text"></span><span class="model" id="status-model"></span></div>
+<div id="content"></div>
+<script>
+  "use strict";
+  var content = document.getElementById("content");
+  var buf = "";
+  var pending = false;
+  var NEAR_BOTTOM_PX = 24;
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  // Raw HTML in model output is shown literally, never interpreted.
+  marked.use({
+    renderer: {
+      html: function (h) { return escapeHtml(typeof h === "object" ? h.text : h); },
+      code: function (code, lang) {
+        var text = typeof code === "object" ? code.text : code;
+        var language = typeof code === "object" ? code.lang : lang;
+        var l = language && hljs.getLanguage(language) ? language : null;
+        var body = l ? hljs.highlight(text, { language: l }).value : escapeHtml(text);
+        return '<pre><code class="hljs' + (l ? " language-" + l : "") + '">' + body + "</code></pre>";
+      }
+    }
+  });
+
+  function atBottom() {
+    return content.scrollHeight - content.scrollTop - content.clientHeight < NEAR_BOTTOM_PX;
+  }
+
+  function renderNow() {
+    pending = false;
+    var follow = atBottom();
+    content.innerHTML = marked.parse(buf);
+    if (follow) content.scrollTop = content.scrollHeight;
+  }
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    // rAF is paused while the window is hidden, so race it against a timer.
+    requestAnimationFrame(function () { if (pending) renderNow(); });
+    setTimeout(function () { if (pending) renderNow(); }, 50);
+  }
+
+  function beginAnswer() { buf = ""; content.innerHTML = ""; content.scrollTop = 0; }
+  function appendChunk(s) { buf += s; schedule(); }
+  function endAnswer() { renderNow(); }
+  function setStatus(text, model, isError) {
+    var el = document.getElementById("status-text");
+    el.textContent = text;
+    el.className = isError ? "error" : "";
+    document.getElementById("status-model").textContent = model || "";
+  }
+  function setFontSize(px) { document.documentElement.style.setProperty("--font-size", px + "px"); }
+  function scrollPage(direction) {
+    var d = content.clientHeight * 0.8;
+    content.scrollTop += direction === "up" ? -d : d;
+  }
+  function setTestCard(color) {
+    document.body.innerHTML = "";
+    document.documentElement.style.background = color;
+    document.body.style.background = color;
+  }
+  function renderedHTML() { return content.innerHTML; }
+</script>
+</body>
+</html>
