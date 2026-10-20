@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from cluelee.core.types import (
     AnswerChunk,
@@ -57,7 +57,11 @@ class Overlay(Protocol):
 
     def end_answer(self) -> None: ...
 
+    def toggle(self) -> None: ...
+
+    def scroll(self, direction: Literal["up", "down"]) -> None: ...
+
 
 @runtime_checkable
 class ScreenCapturer(Protocol):
-    def capture(self) -> ScreenImage | None: ...
+    async def capture(self) -> ScreenImage | None: ...

@@ -4,7 +4,7 @@ import numpy as np
 
 from cluelee.core import fakes, ports
 from cluelee.core.events import EventBus
-from cluelee.core.types import AudioFrames, Prompt, TranscriptSegment
+from cluelee.core.types import AudioFrames, Prompt, ScreenImage, TranscriptSegment
 
 
 def test_fakes_satisfy_ports() -> None:
@@ -52,7 +52,7 @@ def test_bus_unsubscribe_and_call_on_main() -> None:
 
 async def test_fake_llm_and_transcriber() -> None:
     llm = fakes.FakeLLM(chunks=["a", "b"])
-    out = [c async for c in llm.stream(Prompt(system="s", transcript="t"))]
+    out = [c async for c in llm.stream(Prompt(system="s", user="t"))]
     assert [c.text for c in out] == ["a", "b", ""] and out[-1].done
     tr = fakes.FakeTranscriber([TranscriptSegment("hi", "mic", 0, 1)])
     tr.close()
@@ -79,4 +79,13 @@ def test_fake_trigger_audio_overlay_screen() -> None:
     ov.append("x")
     ov.end_answer()
     assert ov.answer == "x" and not ov.answering
-    assert fakes.FakeScreen().capture() is None
+    ov.toggle()
+    ov.scroll("down")
+    assert ov.visible and ov.calls[-2:] == ["toggle", "scroll_down"]
+
+
+async def test_fake_screen() -> None:
+    img = ScreenImage(b"jpg", 1, 1, display_id=1)
+    assert img.ocr_text is None
+    assert await fakes.FakeScreen(img).capture() == img
+    assert await fakes.FakeScreen().capture() is None

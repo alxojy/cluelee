@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
+from typing import Literal
 
 from cluelee.core.types import (
     AnswerChunk,
@@ -122,12 +123,19 @@ class FakeOverlay:
         self.calls.append("end_answer")
         self.answering = False
 
+    def toggle(self) -> None:
+        self.calls.append("toggle")
+        self.visible = not self.visible
+
+    def scroll(self, direction: Literal["up", "down"]) -> None:
+        self.calls.append(f"scroll_{direction}")
+
 
 class FakeScreen:
     def __init__(self, image: ScreenImage | None = None):
         self.image = image
         self.captures = 0
 
-    def capture(self) -> ScreenImage | None:
+    async def capture(self) -> ScreenImage | None:
         self.captures += 1
         return self.image

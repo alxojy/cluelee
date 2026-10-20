@@ -44,9 +44,11 @@ class Transcript:
 
 @dataclass(frozen=True)
 class ScreenImage:
-    png: bytes
+    image: bytes  # JPEG
     width: int
     height: int
+    display_id: int
+    ocr_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -57,8 +59,7 @@ class TriggerEvent:
 @dataclass(frozen=True)
 class Prompt:
     system: str
-    transcript: str
-    question: str | None = None
+    user: str
     image: ScreenImage | None = None
 
 
