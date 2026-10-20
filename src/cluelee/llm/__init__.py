@@ -9,3 +9,5 @@ litellm.telemetry = False
 litellm.success_callback = []
 litellm.failure_callback = []
 litellm.callbacks = []
+# LiteLLM prints "Give Feedback / Get Help" banners on errors; the CLI reports errors itself.
+litellm.suppress_debug_info = True

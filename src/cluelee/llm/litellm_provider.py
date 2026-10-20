@@ -52,6 +52,8 @@ class LiteLLMProvider:
         # Fallback models may live on another provider, so api_base only applies to the primary.
         if self._cfg.api_base and model == self._cfg.model:
             kwargs["api_base"] = self._cfg.api_base
+        if self._cfg.reasoning_effort != "default":
+            kwargs["reasoning_effort"] = self._cfg.reasoning_effort
         key, _ = get_secret(provider_of(model))
         if key:
             kwargs["api_key"] = key
@@ -73,7 +75,15 @@ class LiteLLMProvider:
         try:
             try:
                 async with asyncio.timeout(self._cfg.first_token_timeout_s):
-                    stream = await litellm.acompletion(**self._kwargs(model, prompt))
+                    kwargs = self._kwargs(model, prompt)
+                    try:
+                        stream = await litellm.acompletion(**kwargs)
+                    except litellm.exceptions.UnsupportedParamsError:
+                        if "reasoning_effort" not in kwargs:
+                            raise
+                        log.warning("llm.reasoning_effort_unsupported", model=model)
+                        del kwargs["reasoning_effort"]
+                        stream = await litellm.acompletion(**kwargs)
                     iterator = stream.__aiter__()
                     first = await _next_text(iterator)
             except BaseException as exc:

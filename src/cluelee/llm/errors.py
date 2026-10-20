@@ -10,7 +10,21 @@ import litellm.exceptions as lx
 
 from cluelee.config import api_key_env_name, provider_of
 
-ErrorKind = Literal["auth", "rate_limit", "context_too_long", "network", "timeout", "other"]
+ErrorKind = Literal[
+    "auth",
+    "rate_limit",
+    "context_too_long",
+    "network",
+    "timeout",
+    "model_not_found",
+    "unavailable",
+    "billing",
+    "other",
+]
+
+# Substrings that mark a provider's "out of credits" rate-limit response. Matched against the
+# exception text only; the text itself is never shown.
+_BILLING_MARKERS = ("insufficient_quota", "no credits", "credits remaining", "billing")
 
 
 class LLMError(Exception):
@@ -21,13 +35,24 @@ class LLMError(Exception):
 
 
 def classify(exc: BaseException) -> ErrorKind:
+    # A mid-stream fallback wraps the real failure; classify that instead.
+    if isinstance(exc, lx.MidStreamFallbackError):
+        original = exc.original_exception
+        if original is not None and not isinstance(original, lx.MidStreamFallbackError):
+            return classify(original)
+        return "unavailable"
     # ContextWindowExceededError subclasses BadRequestError, so test it first.
     if isinstance(exc, lx.ContextWindowExceededError):
         return "context_too_long"
     if isinstance(exc, lx.AuthenticationError):
         return "auth"
     if isinstance(exc, lx.RateLimitError):
-        return "rate_limit"
+        text = str(exc).lower()
+        return "billing" if any(m in text for m in _BILLING_MARKERS) else "rate_limit"
+    if isinstance(exc, lx.NotFoundError):
+        return "model_not_found"
+    if isinstance(exc, lx.ServiceUnavailableError):
+        return "unavailable"
     if isinstance(exc, lx.Timeout | asyncio.TimeoutError):
         return "timeout"
     if isinstance(exc, lx.APIConnectionError):
@@ -49,6 +74,15 @@ def describe(kind: ErrorKind, model: str) -> str:
             return f"{model}: the prompt is too long for this model. Use a larger-context model."
         case "network":
             return f"{model}: cannot reach the provider. Check your network and llm.api_base."
+        case "model_not_found":
+            return (
+                f"{model}: model not found or deprecated. Run `cluelee llm models` to list "
+                "the models available to your key."
+            )
+        case "unavailable":
+            return f"{model}: provider overloaded, try again or set llm.fallback_models."
+        case "billing":
+            return f"{model}: no credits remaining. Add credits at the provider."
         case "timeout":
             return (
                 f"{model}: timed out. Raise llm.first_token_timeout_s or add llm.fallback_models."

@@ -51,6 +51,8 @@ class LLMConfig(_Section):
     first_token_timeout_s: float = 15
     idle_timeout_s: float = 30
     vision: Literal["auto", "on", "off"] = "auto"
+    # "default" sends nothing; otherwise passed to LiteLLM (dropped with a warning if unsupported).
+    reasoning_effort: Literal["default", "none", "low", "medium", "high"] = "default"
 
 
 class TranscriptionConfig(_Section):

@@ -46,7 +46,7 @@ The system SHALL abort a request that produces no first chunk within `llm.first_
 - **THEN** the request is retried on `deepseek/deepseek-chat` and its answer streams
 
 ### Requirement: Actionable error reporting
-The system SHALL classify failures as `auth`, `rate_limit`, `context_too_long`, `network`, `timeout` or `other`, each with a one-line message naming the model and what the user can do. Secrets SHALL never appear in error text.
+The system SHALL classify failures as `auth`, `rate_limit`, `context_too_long`, `network`, `timeout`, `model_not_found`, `unavailable`, `billing` or `other`, each with a one-line message naming the model and what the user can do. Secrets SHALL never appear in error text.
 
 #### Scenario: Missing key
 - **WHEN** `llm.model = "anthropic/claude-sonnet-5-5"` and no Anthropic key is available

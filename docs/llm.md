@@ -71,3 +71,16 @@ vision = "auto"                               # auto | on | off, for models Lite
 
 Fallback happens only before the first token is shown, never mid-answer.
 Errors are reported as `auth`, `rate_limit`, `context_too_long`, `network`, `timeout` or `other`.
+
+## Listing models and errors
+
+`cluelee llm models [--provider P]` lists the chat models your key can use (openai, groq,
+deepseek, openrouter, gemini). Error kinds from `cluelee llm test`: `model_not_found` (check
+the id with `llm models`), `unavailable` (provider overloaded; set `llm.fallback_models`) and
+`billing` (add credits at the provider).
+
+## Reasoning effort
+
+`llm.reasoning_effort` (`default`, `none`, `low`, `medium`, `high`) is passed to the model when
+not `default`. If the model does not support it, the request is retried once without it and a
+warning is logged.
