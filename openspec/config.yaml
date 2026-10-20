@@ -1,0 +1,30 @@
+schema: spec-driven
+
+context: |
+  Cluelee is a personal macOS desktop assistant (a Cluely clone): it listens to meeting
+  audio, keeps a live transcript, and when the user presses a hotkey (the MacBook
+  brightness keys by default) it asks an LLM for an answer and shows it in an overlay
+  that is invisible to screen sharing and screen recording.
+  - Target: macOS only (Apple Silicon, macOS 14+; developed on macOS 27). No Windows/Linux.
+  - Language: Python 3.12 managed with uv; macOS APIs via PyObjC. Swift only for a small
+    helper binary if a PyObjC route is proven unworkable, and the design must say why.
+  - Model-agnostic: no module outside src/cluelee/llm/ may import a vendor SDK
+    (anthropic, openai, deepseek, ...). Models are chosen by config string only.
+  - Every hardware/OS boundary (audio, hotkeys, overlay window, screen capture, LLM, STT)
+    sits behind a port in src/cluelee/core/ports.py with a fake implementation, so
+    `make verify` runs headless in CI without permissions, network or API keys.
+  - `make verify` = ruff lint + ruff format check + mypy --strict + pytest (unit + e2e).
+    Checks that need real hardware, macOS permissions or API keys are marked
+    `@pytest.mark.live` and only run when CLUELEE_LIVE=1.
+  - Privacy: audio, transcripts and screenshots stay in memory; nothing is written to
+    disk unless the user enables it in config.
+
+rules:
+  tasks:
+    - Every change ends with an "E2E verification" task group listing the live checks
+      (with exact commands) a worker must run on a real Mac before worker_done.
+    - Only touch files under the change's own module directory plus its tests, unless
+      the task explicitly names a shared file.
+  design:
+    - State which macOS permission (Microphone, Screen Recording, Accessibility,
+      Input Monitoring) each OS integration needs and how its absence is detected.

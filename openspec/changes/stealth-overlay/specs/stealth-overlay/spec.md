@@ -1,0 +1,71 @@
+# Spec Delta
+
+## Purpose
+
+Shows answers to the user in an overlay that the other side of a call cannot see in screen shares, recordings or screenshots, and that never takes focus from the user's meeting app.
+
+## ADDED Requirements
+
+### Requirement: Invisible to screen capture
+The overlay SHALL not appear in screen captures taken by other processes, including full-display shares in Zoom, Google Meet (Chrome), Microsoft Teams, QuickTime screen recording, and `screencapture` screenshots, while remaining visible on the physical display.
+
+#### Scenario: Sharing entire screen in Zoom
+- **WHEN** the user shares their whole display in Zoom and an answer is shown
+- **THEN** the remote participant's view shows the content beneath the overlay, not the overlay
+
+#### Scenario: Screenshot
+- **WHEN** `screencapture -x out.png` runs while the overlay is visible
+- **THEN** `out.png` contains no overlay pixels
+
+### Requirement: Never steals focus
+Showing, updating or hiding the overlay SHALL not activate Cluelee or change the key window. Keystrokes SHALL continue to go to the previously focused app.
+
+#### Scenario: Typing in a meeting chat while an answer streams
+- **WHEN** an answer streams while the user types in Zoom chat
+- **THEN** all keystrokes land in Zoom chat
+
+### Requirement: Hidden from Dock, app switcher and Mission Control
+While running, Cluelee SHALL show no Dock icon, SHALL not appear in the ⌘⇥ switcher, and the overlay SHALL not appear as a window in Mission Control.
+
+#### Scenario: App switcher
+- **WHEN** the user presses ⌘⇥ while Cluelee runs
+- **THEN** Cluelee is not listed
+
+### Requirement: Always on top across Spaces and full screen
+The overlay SHALL float above normal windows on every Space, including over full-screen apps.
+
+#### Scenario: Full-screen meeting
+- **WHEN** the meeting app is full screen on its own Space and an answer arrives
+- **THEN** the overlay is visible above it
+
+### Requirement: Streaming Markdown display
+The overlay SHALL render answer text incrementally as Markdown (headings, lists, bold, inline code, fenced code blocks with syntax highlighting) and SHALL auto-scroll to follow new text unless the user has scrolled up.
+
+#### Scenario: Code answer
+- **WHEN** an answer containing a fenced Python block streams in
+- **THEN** the block renders monospaced and highlighted while text is still arriving
+
+### Requirement: Status line
+The overlay SHALL display a status line showing the current state (`Listening`, `Thinking…`, `Answering`, or an error message) and the active model name.
+
+#### Scenario: Error shown
+- **WHEN** an answer fails with an auth error
+- **THEN** the status line shows the error's one-line message and the overlay stays visible
+
+### Requirement: Show, hide and scroll via actions
+The overlay SHALL respond to `toggle_overlay`, `scroll_up` and `scroll_down` actions, and hiding SHALL remove it from the display immediately without discarding the current answer.
+
+#### Scenario: Toggle
+- **WHEN** the overlay is visible and `toggle_overlay` fires twice
+- **THEN** it hides, then reappears showing the same answer
+
+### Requirement: Position, size and appearance are configurable
+The overlay SHALL be draggable by its status line, SHALL restore its last position on launch (clamped onto a connected display), and SHALL honour `overlay.opacity`, `overlay.width`, `overlay.max_height` and `overlay.click_through`.
+
+#### Scenario: Monitor disconnected
+- **WHEN** the saved position was on an external monitor that is no longer connected
+- **THEN** the overlay opens fully on the main display
+
+#### Scenario: Click-through
+- **WHEN** `overlay.click_through = true`
+- **THEN** clicks on the overlay go to the window beneath it
