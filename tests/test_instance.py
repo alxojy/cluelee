@@ -78,3 +78,33 @@ def test_cli_run_refuses_second_instance(monkeypatch: pytest.MonkeyPatch, tmp_pa
     result = CliRunner().invoke(app, ["--config", str(tmp_path / "none.toml"), "run", "--echo"])
     assert result.exit_code == 1
     assert seen == [True]
+
+
+def test_run_uses_full_event_loop_and_keeps_onboarding_controller(
+    monkeypatch: pytest.MonkeyPatch, short_dir: Path
+):
+    """Regression: the console loop never dispatches window events (dead onboarding buttons)."""
+    from unittest.mock import MagicMock
+
+    from PyObjCTools import AppHelper
+
+    from cluelee import onboarding
+    from cluelee.config import Settings
+
+    full, console = MagicMock(), MagicMock()
+    monkeypatch.setattr(AppHelper, "runEventLoop", full)
+    monkeypatch.setattr(AppHelper, "runConsoleEventLoop", console)
+    monkeypatch.setattr(AppHelper, "installMachInterrupt", MagicMock())
+    monkeypatch.setattr("PyObjCTools.MachSignals.signal", MagicMock())
+    monkeypatch.setattr("cluelee.overlay.panel.ensure_accessory_app", MagicMock())
+    monkeypatch.setattr(app_module, "set_launch_at_login", MagicMock())
+    steps = [onboarding.Step("a", "A", "", "", lambda: False, lambda: None)]
+    monkeypatch.setattr(onboarding, "missing_steps", lambda settings: steps)
+    shown = MagicMock(return_value=object())
+    monkeypatch.setattr(onboarding, "show_onboarding", shown)
+
+    assert app_module.run(Settings(), support_dir=short_dir) == 0
+
+    full.assert_called_once()
+    console.assert_not_called()
+    shown.assert_called_once()

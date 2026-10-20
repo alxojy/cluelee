@@ -7,6 +7,7 @@ normal window walks through the missing ones one at a time, polling until each i
 from __future__ import annotations
 
 import ctypes
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -16,7 +17,8 @@ from cluelee.config import Settings
 from cluelee.trigger import permissions as trigger_permissions
 
 POLL_SECONDS = 1.0
-PRIVACY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_"
+MODERN_URL = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_"
+LEGACY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_"
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class Step:
     granted: Callable[[], bool]
     request: Callable[[], None]
     needs_relaunch: bool = False
+    legacy_url: str = ""
 
 
 def _request_microphone() -> None:
@@ -58,27 +61,30 @@ MICROPHONE = Step(
     "microphone",
     "Microphone",
     "Cluelee listens to your microphone so the transcript knows what you said.",
-    PRIVACY_URL + "Microphone",
+    MODERN_URL + "Microphone",
     lambda: audio_permissions.microphone_status() == audio_permissions.AUTHORIZED,
     _request_microphone,
+    legacy_url=LEGACY_URL + "Microphone",
 )
 SCREEN_RECORDING = Step(
     "screen_recording",
     "Screen Recording",
     "Cluelee captures the other participants' audio and (optionally) your screen as context. "
     "macOS only applies this permission after a relaunch.",
-    PRIVACY_URL + "ScreenCapture",
+    MODERN_URL + "ScreenCapture",
     audio_permissions.screen_recording_granted,
     _request_screen_recording,
     needs_relaunch=True,
+    legacy_url=LEGACY_URL + "ScreenCapture",
 )
 ACCESSIBILITY = Step(
     "accessibility",
     "Accessibility",
     "Cluelee watches for the brightness keys (and fallback shortcuts) that trigger an answer.",
-    PRIVACY_URL + "Accessibility",
+    MODERN_URL + "Accessibility",
     trigger_permissions.accessibility_trusted,
     _request_accessibility,
+    legacy_url=LEGACY_URL + "Accessibility",
 )
 
 
@@ -95,6 +101,35 @@ def required_steps(settings: Settings) -> list[Step]:
 
 def missing_steps(settings: Settings) -> list[Step]:
     return [s for s in required_steps(settings) if not s.granted()]
+
+
+def grantee() -> str:
+    """Who the user must enable in System Settings: the bundle, or whatever launched us."""
+    if getattr(sys, "frozen", None):
+        return "Cluelee"
+    return 'the app that launched Cluelee (Orca, Terminal, iTerm, ...), not "Cluelee"'
+
+
+def grant_note() -> str:
+    return f"In the list, enable {grantee()}."
+
+
+def open_settings(step: Step, opener: Callable[[str], bool]) -> bool:
+    """Open the step's Settings pane, falling back to the legacy URL if the new one fails."""
+    for url in (step.settings_url, step.legacy_url):
+        if url and opener(url):
+            return True
+    return False
+
+
+def _open_url(url: str) -> bool:
+    from AppKit import NSWorkspace
+    from Foundation import NSURL
+
+    return bool(NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(url)))
+
+
+_controllers: list[Any] = []
 
 
 class Onboarding:
@@ -126,9 +161,8 @@ def show_onboarding(
         NSWindow,
         NSWindowStyleMaskClosable,
         NSWindowStyleMaskTitled,
-        NSWorkspace,
     )
-    from Foundation import NSURL, NSMakeRect, NSObject, NSTimer
+    from Foundation import NSMakeRect, NSObject, NSTimer
 
     progress = Onboarding(steps)
 
@@ -147,7 +181,7 @@ def show_onboarding(
             if step is None:
                 return
             self.title_label.setStringValue_(f"Cluelee needs {step.title} access")
-            self.body_label.setStringValue_(step.why)
+            self.body_label.setStringValue_(f"{step.why}\n\n{grant_note()}")
             self.relaunch_button.setHidden_(not step.needs_relaunch)
 
         def grant_(self, _sender: Any) -> None:
@@ -155,7 +189,7 @@ def show_onboarding(
             if step is None:
                 return
             step.request()
-            NSWorkspace.sharedWorkspace().openURL_(NSURL.URLWithString_(step.settings_url))
+            open_settings(step, _open_url)
 
         def relaunch_(self, _sender: Any) -> None:
             relaunch()
@@ -218,4 +252,5 @@ def show_onboarding(
     NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_(
         POLL_SECONDS, controller, "poll:", None, True
     )
+    _controllers.append(controller)  # NSTimer/targets do not own it; keep it alive
     return controller

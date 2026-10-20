@@ -358,7 +358,7 @@ def run(settings: Settings, echo: bool = False, support_dir: Path = SUPPORT_DIR)
         return 1
     app: App | None = None
     try:
-        ns_app = ensure_accessory_app()
+        ensure_accessory_app()
         set_launch_at_login(settings.app.launch_at_login)
 
         def start() -> None:
@@ -367,13 +367,14 @@ def run(settings: Settings, echo: bool = False, support_dir: Path = SUPPORT_DIR)
             app.start()
 
         steps = missing_steps(settings)
-        if steps:
-            show_onboarding(steps, start, relaunch)
-        else:
+        controller = show_onboarding(steps, start, relaunch) if steps else None
+        if controller is None:
             start()
+        AppHelper.installMachInterrupt()
         MachSignals.signal(signal.SIGTERM, lambda _sig: AppHelper.stopEventLoop())
-        ns_app.finishLaunching()
-        AppHelper.runConsoleEventLoop(installInterrupt=True)
+        # The full NSApplication loop: the console loop never dispatches window events, so the
+        # onboarding buttons would do nothing. `controller` stays referenced until it returns.
+        AppHelper.runEventLoop(installInterrupt=False)
         return 0
     finally:
         if app is not None:
