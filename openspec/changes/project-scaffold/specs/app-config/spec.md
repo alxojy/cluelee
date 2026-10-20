@@ -29,15 +29,19 @@ The system SHALL select the answering model solely from the `llm.model` setting 
 - **THEN** requests go to the local endpoint and no API key is required
 
 ### Requirement: Secrets are never stored in the config file
-The system SHALL read provider API keys only from environment variables (the provider's conventional name, e.g. `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`) or the macOS Keychain service `cluelee`, and SHALL never print a key in logs or `config show` output.
+The system SHALL read provider API keys only from, in order: environment variables (the provider's conventional name, e.g. `GEMINI_API_KEY`), a git-ignored `secrets.ini` (`[keys]` section), or the macOS Keychain service `cluelee`. It SHALL never print a key in logs or `config show` output.
 
 #### Scenario: Key in config file rejected
 - **WHEN** the config file contains a field named `api_key`
 - **THEN** startup fails with a message telling the user to use an env var or `cluelee secrets set <provider>` instead
 
+#### Scenario: Key from secrets.ini
+- **WHEN** `secrets.ini` contains `gemini = <key>` under `[keys]`, no `GEMINI_API_KEY` is set, and `llm.model = "gemini/gemini-2.5-flash"`
+- **THEN** requests use that key and `config show` reports it as `set (file)`
+
 #### Scenario: Redacted display
 - **WHEN** the user runs `cluelee config show`
-- **THEN** effective settings are printed with each key shown only as `set (env)`, `set (keychain)` or `missing`
+- **THEN** effective settings are printed with each key shown only as `set (env)`, `set (file)`, `set (keychain)` or `missing`
 
 ### Requirement: Invalid configuration fails fast with a precise message
 The system SHALL validate the full configuration at startup and, on error, exit non-zero naming the offending key, the bad value and the accepted values, before any OS permission prompt or network call.

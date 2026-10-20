@@ -85,6 +85,31 @@ def test_secret_status(monkeypatch: pytest.MonkeyPatch) -> None:
     assert config.secret_status(s) == "set (env)"
 
 
+def test_secret_from_ini_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config.keyring, "get_password", lambda *_: "from-keychain")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    f = tmp_path / "secrets.ini"
+    f.write_text("[keys]\ngemini = from-file\n")
+    monkeypatch.setenv("CLUELEE_SECRETS_FILE", str(f))
+    assert config.get_secret("gemini") == ("from-file", "file")
+    assert config.get_secret("anthropic") == ("from-keychain", "keychain")
+    monkeypatch.setenv("GEMINI_API_KEY", "from-env")
+    assert config.get_secret("gemini") == ("from-env", "env")
+
+
+def test_secrets_file_found_in_parent_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLUELEE_SECRETS_FILE", raising=False)
+    (tmp_path / "secrets.ini").write_text("[keys]\n")
+    sub = tmp_path / "a" / "b"
+    sub.mkdir(parents=True)
+    monkeypatch.chdir(sub)
+    assert config.secrets_file() == tmp_path / "secrets.ini"
+
+
+def test_secrets_file_is_gitignored() -> None:
+    assert "secrets.ini" in (ROOT / ".gitignore").read_text().split()
+
+
 def test_example_loads() -> None:
     load_config(ROOT / "config.example.toml")
 
@@ -105,7 +130,9 @@ def test_config_show_bad_config_exits(tmp_path: Path) -> None:
     assert r.exit_code == 1
 
 
-def test_run_and_doctor(tmp_path: Path) -> None:
+def test_run_and_doctor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Feature doctor checks probe this machine's permissions; each feature tests its own.
+    monkeypatch.setattr("cluelee.cli._doctor_checks", lambda: [])
     base = ["--config", str(tmp_path / "none.toml")]
     assert "not wired yet" in CliRunner().invoke(app, [*base, "run"]).output
     assert CliRunner().invoke(app, [*base, "doctor"]).exit_code == 0
