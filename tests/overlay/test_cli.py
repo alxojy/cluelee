@@ -66,3 +66,18 @@ def test_verify_hidden_without_permission_exits_2(monkeypatch: pytest.MonkeyPatc
     result = CliRunner().invoke(app, ["overlay", "verify-hidden"])
     assert result.exit_code == 2
     assert "Screen Recording" in result.output
+
+
+def test_reset_position_deletes_saved_file(tmp_path: pytest.TempPathFactory) -> None:
+    from pathlib import Path
+
+    from cluelee.overlay.panel import JsonPositionStore, SavedPosition
+
+    store = JsonPositionStore()
+    store.save(SavedPosition((1.0, 2.0), 3))
+    result = CliRunner().invoke(app, ["overlay", "reset-position"])
+    assert result.exit_code == 0, result.output
+    assert "Deleted saved position" in result.output
+    assert "Next launch" in result.output
+    assert store.load() is None
+    assert isinstance(store.path, Path)

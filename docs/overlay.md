@@ -32,9 +32,19 @@ terminal that runs it (detected with `CGPreflightScreenCaptureAccess`).
 | `font_size` | `14` | Answer font size |
 | `click_through` | `false` | Clicks pass to the window beneath |
 | `level` | `"screensaver"` | `"screensaver"` (over full-screen apps) or `"floating"` |
+| `display` | `"builtin"` | Where the overlay first appears: `"builtin"` (the Mac's own display, else the main one), `"main"` (first in `NSScreen.screens()`), or `"pointer"` (the display under the mouse at launch). Placed at that display's top-right. |
 
-Drag the status line to move the panel; the position is remembered (`NSUserDefaults`
-`com.cluelee.overlay.origin`) and clamped onto a connected display on launch.
+## Moving the panel
+
+Drag the status line (the cursor becomes an open hand) to move the panel; it works without
+focusing the panel. The position and the display it was on are saved in
+`~/Library/Application Support/Cluelee/overlay.json`. On launch the saved spot is used only if
+its display is still connected and the panel overlaps it; otherwise the overlay goes to the
+`overlay.display` choice. The old `NSUserDefaults` key is ignored and deleted.
+
+```sh
+uv run cluelee overlay reset-position   # forget the saved spot; prints where it will appear next
+```
 
 ## Transcript
 
@@ -46,6 +56,7 @@ full rolling transcript. Transcript text is HTML-escaped.
 
 ```sh
 uv run cluelee overlay demo          # streams a canned Markdown answer, loops; Ctrl-C quits
+uv run cluelee overlay reset-position
 uv run cluelee overlay verify-hidden # exit 0 = hidden in both capture paths
 ```
 

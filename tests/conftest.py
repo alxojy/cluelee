@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from cluelee import config
+from cluelee.overlay import panel
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -26,6 +27,8 @@ def _isolate_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[No
     monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", missing)
     monkeypatch.setenv("CLUELEE_SECRETS_FILE", str(tmp_path / "isolated-secrets.ini"))
     monkeypatch.setattr(config.keyring, "get_password", lambda *_: None)
+    monkeypatch.setenv("CLUELEE_SUPPORT_DIR", str(tmp_path / "isolated-support"))
+    monkeypatch.setattr(panel, "remove_legacy_defaults", lambda: None)
     token = config._config_path.set(missing)
     yield
     config._config_path.reset(token)

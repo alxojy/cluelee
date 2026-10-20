@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from cluelee.core.ports import Overlay
-from cluelee.overlay.panel import OverlayOptions, OverlayWindow, Point, Rect
+from cluelee.overlay.panel import OverlayOptions, OverlayWindow, SavedPosition, Screen
 from cluelee.overlay.render import (
     WebOverlay,
     eval_js_sync,
@@ -16,14 +16,17 @@ from cluelee.overlay.render import (
     spin_runloop,
 )
 
-MAIN: Rect = (0, 0, 1440, 875)
+MAIN = Screen(1, (0, 0, 1440, 875))
 
 
 class NullStore:
-    def load(self) -> Point | None:
+    def load(self) -> SavedPosition | None:
         return None
 
-    def save(self, origin: Point) -> None:
+    def save(self, position: SavedPosition) -> None:
+        pass
+
+    def clear(self) -> None:
         pass
 
 
