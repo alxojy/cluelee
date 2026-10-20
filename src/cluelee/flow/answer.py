@@ -83,6 +83,11 @@ class AnswerFlow:
                 self._loop.call_soon_threadsafe(self._clear, generation)
             case "toggle_overlay":
                 self._overlay.toggle()
+            case "toggle_transcript":
+                # Optional overlay capability, so the frozen `Overlay` port stays unchanged.
+                toggle = getattr(self._overlay, "toggle_transcript", None)
+                if toggle is not None:
+                    toggle()
             case "scroll_up":
                 self._overlay.scroll("up")
             case "scroll_down":
@@ -100,6 +105,13 @@ class AnswerFlow:
         """Cancel any in-flight answer (loop thread)."""
         if self._task is not None and not self._task.done():
             self._task.cancel()
+
+    async def aclose(self) -> None:
+        """Cancel any in-flight answer and wait for it to finish (loop thread)."""
+        task = self._task
+        self.cancel()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
 
     # -- loop thread ----------------------------------------------------------------------
 

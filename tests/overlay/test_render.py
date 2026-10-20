@@ -162,4 +162,69 @@ def test_hide_keeps_answer(overlay: WebOverlay) -> None:
     assert "keep me" in rendered(overlay)
 
 
+def test_listening_shows_last_three_transcript_lines(overlay: WebOverlay) -> None:
+    for i in range(5):
+        overlay.add_transcript("them" if i % 2 == 0 else "me", f"line {i}")
+    html = rendered(overlay)
+    assert "line 0" not in html and "line 1" not in html
+    assert all(f"line {i}" in html for i in (2, 3, 4))
+    assert html.index("line 2") < html.index("line 4")
+
+
+def test_answer_replaces_listening_lines_and_toggle_shows_full_transcript(
+    overlay: WebOverlay,
+) -> None:
+    for i in range(5):
+        overlay.add_transcript("them", f"line {i}")
+    overlay.begin_answer()
+    overlay.append("the answer")
+    overlay.end_answer()
+    html = rendered(overlay)
+    assert "the answer" in html and "line 4" not in html
+
+    overlay.toggle_transcript()
+    html = rendered(overlay)
+    assert all(f"line {i}" in html for i in range(5)) and "the answer" not in html
+
+    overlay.toggle_transcript()
+    assert "the answer" in rendered(overlay)
+
+
+def test_transcript_text_is_html_escaped(overlay: WebOverlay) -> None:
+    overlay.add_transcript("them", '<img src=x onerror="window.pwned=1"> </script> & "q"')
+    overlay.toggle_transcript()
+    html = rendered(overlay)
+    assert eval_js_sync(overlay.view, "window.pwned === undefined") in (True, 1)
+    assert "<img" not in html
+    assert "&lt;img" in html and "&lt;/script&gt;" in html and "&amp;" in html
+
+
+def test_transcript_view_follows_unless_scrolled_up(overlay: WebOverlay) -> None:
+    def scroll_state() -> tuple[float, float, float]:
+        return (
+            eval_js_sync(overlay.view, "content.scrollTop"),
+            eval_js_sync(overlay.view, "content.scrollHeight"),
+            eval_js_sync(overlay.view, "content.clientHeight"),
+        )
+
+    overlay.toggle_transcript()
+    for i in range(120):
+        overlay.add_transcript("them", f"line {i}")
+    rendered(overlay)
+    top, height, client = scroll_state()
+    assert top + client >= height - 2
+
+    eval_js_sync(overlay.view, "content.scrollTop = 0")
+    overlay.add_transcript("me", "newest")
+    rendered(overlay)
+    assert scroll_state()[0] == 0
+
+
+def test_clear_transcript_empties_listening_view(overlay: WebOverlay) -> None:
+    overlay.add_transcript("them", "gone soon")
+    assert "gone soon" in rendered(overlay)
+    overlay.clear_transcript()
+    assert "gone soon" not in rendered(overlay)
+
+
 _: Any = None

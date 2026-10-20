@@ -38,6 +38,18 @@ only passes closed speech segments (a segment ends after 600 ms of silence, or a
 `transcription.context_minutes` (default 10) is how much transcript is kept in memory. Nothing
 is written to disk.
 
+Answers do not use all of that: `answer.transcript_minutes` (default 5) is the window of
+transcript sent to the model when you trigger an answer, and audio older than that is ignored.
+
+## Seeing the transcript
+
+- `cluelee run --echo` prints each finalised segment as `[HH:MM:SS] them: text` /
+  `[HH:MM:SS] me: text` as it arrives.
+- The overlay shows the last 3 transcript lines under the status line while no answer is
+  displayed. Press `toggle_transcript` (⌘⇧T by default) to switch the overlay body between the
+  current answer and the full rolling transcript (newest at the bottom; it follows new lines
+  unless you scrolled up; `scroll_up`/`scroll_down` scroll it). `clear` empties it.
+
 ## Use headphones
 
 If the microphone hears your speakers, the remote side shows up twice. Cluelee drops a `me`

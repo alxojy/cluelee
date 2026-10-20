@@ -11,6 +11,7 @@ MacBook brightness keys are used, and they are swallowed so brightness never cha
 | Brightness down (F1 in function-key mode) | `toggle_overlay` |
 | ⌘↩ | `answer` |
 | ⌘\ | `toggle_overlay` |
+| ⌘⇧T | `toggle_transcript` |
 | ⌘⇧K | `clear` |
 | ⌘↑ / ⌘↓ | `scroll_up` / `scroll_down` |
 | ⌘⇧Q | `quit` |
@@ -27,7 +28,7 @@ presses; Cluelee maps F2 to `brightness_up` and F1 to `brightness_down` (without
 
 ```toml
 [hotkeys]
-brightness_up = "answer"          # answer | toggle_overlay | clear | scroll_up | scroll_down | quit | none
+brightness_up = "answer"          # answer | toggle_overlay | toggle_transcript | clear | scroll_up | scroll_down | quit | none
 brightness_down = "toggle_overlay"
 swallow = true                    # false: brightness changes normally and the action still fires
 debounce_ms = 250
@@ -35,6 +36,7 @@ debounce_ms = 250
 [hotkeys.chords]                  # modifiers cmd/shift/ctrl/alt + a key; "" disables a chord
 answer = "cmd+enter"
 toggle_overlay = "cmd+backslash"
+toggle_transcript = "cmd+shift+t"
 clear = "cmd+shift+k"
 scroll_up = "cmd+up"
 scroll_down = "cmd+down"

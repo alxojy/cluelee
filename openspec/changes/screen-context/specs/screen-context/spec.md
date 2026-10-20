@@ -35,7 +35,7 @@ The system SHALL extract visible text from a capture on-device, preserving readi
 - **THEN** the extracted text contains the function's lines in order
 
 ### Requirement: Screen context mode
-The system SHALL provide screen context according to `screen.mode`: `off` (none), `image`, `ocr` (text only), or `auto` (image if the configured model accepts images, otherwise text).
+The system SHALL provide screen context according to `screen.mode`: `off` (none), `image`, `ocr` (text only), or `auto` (image if the configured model accepts images and its provider is not listed in `screen.prefer_text_for` (default `["groq"]`), otherwise text).
 
 #### Scenario: Off
 - **WHEN** `screen.mode = "off"`

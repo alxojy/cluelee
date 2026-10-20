@@ -27,6 +27,9 @@ On first launch, or when a needed permission is missing, the system SHALL explai
 - **WHEN** the configured model's API key is absent
 - **THEN** doctor prints a failing LLM line with the env var name and exits non-zero
 
+### Requirement: Transcription stops before teardown
+On quit the app SHALL stop audio sources, then cancel and await the transcription consumer while the event loop is still running, so no speech-detection code runs during interpreter shutdown.
+
 ### Requirement: Clean quit
 The system SHALL quit on SIGINT/SIGTERM, on a `quit` chord (`hotkeys.chords.quit`, default `cmd+shift+q`), or via `cluelee stop`, releasing the event tap, audio streams and overlay so the brightness keys behave normally again immediately.
 

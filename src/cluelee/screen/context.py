@@ -21,6 +21,12 @@ def resolve_mode(mode: Mode, supports_vision: bool) -> Literal["off", "image", "
     return mode
 
 
+def wants_image(model_accepts_images: bool, provider: str, prefer_text_for: list[str]) -> bool:
+    """Whether `auto` mode may send an image: the model must accept images and the provider
+    must not be one whose image requests are too slow (`screen.prefer_text_for`)."""
+    return model_accepts_images and provider.lower() not in {p.lower() for p in prefer_text_for}
+
+
 class ScreenContext:
     """Provides screen context per `screen.mode`.
 

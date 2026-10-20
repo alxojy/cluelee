@@ -36,6 +36,12 @@ terminal that runs it (detected with `CGPreflightScreenCaptureAccess`).
 Drag the status line to move the panel; the position is remembered (`NSUserDefaults`
 `com.cluelee.overlay.origin`) and clamped onto a connected display on launch.
 
+## Transcript
+
+While listening (no answer shown) the overlay shows the last 3 transcript lines under the
+status line. `toggle_transcript` (⌘⇧T) switches the body between the current answer and the
+full rolling transcript. Transcript text is HTML-escaped.
+
 ## Commands
 
 ```sh

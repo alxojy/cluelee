@@ -32,7 +32,7 @@ The system SHALL fire on key-down only, ignore auto-repeat while the key is held
 - **THEN** exactly one `answer` action fires
 
 ### Requirement: Configurable fallback chords
-The system SHALL also fire actions from the chords in `hotkeys.chords` (defaults: `cmd+enter` answer, `cmd+backslash` toggle_overlay, `cmd+shift+k` clear, `cmd+up` scroll_up, `cmd+down` scroll_down, `cmd+shift+q` quit) and SHALL swallow a matched chord so the focused app does not receive it. A chord set to `""` is disabled.
+The system SHALL also fire actions from the chords in `hotkeys.chords` (defaults: `cmd+enter` answer, `cmd+backslash` toggle_overlay, `cmd+shift+t` toggle_transcript, `cmd+shift+k` clear, `cmd+up` scroll_up, `cmd+down` scroll_down, `cmd+shift+q` quit) and SHALL swallow a matched chord so the focused app does not receive it. A chord set to `""` is disabled.
 
 #### Scenario: External keyboard without brightness keys
 - **WHEN** the user presses ⌘↩ on an external keyboard

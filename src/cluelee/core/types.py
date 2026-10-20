@@ -10,7 +10,15 @@ import numpy as np
 import numpy.typing as npt
 
 Channel = Literal["mic", "system"]
-TriggerAction = Literal["answer", "toggle_overlay", "clear", "scroll_up", "scroll_down", "quit"]
+TriggerAction = Literal[
+    "answer",
+    "toggle_overlay",
+    "toggle_transcript",
+    "clear",
+    "scroll_up",
+    "scroll_down",
+    "quit",
+]
 
 
 @dataclass(frozen=True)

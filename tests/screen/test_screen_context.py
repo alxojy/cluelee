@@ -2,7 +2,7 @@ import pytest
 
 from cluelee.core.fakes import FakeScreen
 from cluelee.core.types import ScreenImage
-from cluelee.screen.context import UNAVAILABLE_MESSAGE, Mode, ScreenContext
+from cluelee.screen.context import UNAVAILABLE_MESSAGE, Mode, ScreenContext, wants_image
 
 SHOT = ScreenImage(image=b"jpeg", width=10, height=5, display_id=1)
 
@@ -45,6 +45,27 @@ async def test_auto_mode(vision: bool, expect_image: bool) -> None:
     assert result is not None
     assert bool(result.image) is expect_image
     assert (result.ocr_text is None) is expect_image
+
+
+@pytest.mark.parametrize(
+    ("accepts", "provider", "prefer", "expected"),
+    [
+        (True, "anthropic", ["groq"], True),
+        (True, "groq", ["groq"], False),
+        (True, "GROQ", ["groq"], False),
+        (True, "groq", [], True),
+        (False, "anthropic", ["groq"], False),
+    ],
+)
+def test_auto_prefers_text_for_listed_providers(
+    accepts: bool, provider: str, prefer: list[str], expected: bool
+) -> None:
+    assert wants_image(accepts, provider, prefer) is expected
+
+
+async def test_auto_with_groq_sends_ocr_text_not_image() -> None:
+    result = await make("auto").get(wants_image(True, "groq", ["groq"]))
+    assert result is not None and result.image == b"" and result.ocr_text == "text"
 
 
 async def test_missing_permission_reports_once() -> None:
