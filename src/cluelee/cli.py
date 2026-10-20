@@ -22,7 +22,7 @@ from cluelee.config import (
 from cluelee.core.types import DoctorCheck
 from cluelee.logging import configure_logging
 
-FEATURES = ("llm", "audio", "transcribe", "trigger", "overlay", "screen")
+FEATURES = ("llm", "audio", "transcribe", "trigger", "overlay", "screen", "flow")
 
 app = typer.Typer(help="Cluelee: live meeting assistant for macOS.", no_args_is_help=True)
 config_app = typer.Typer(help="Inspect configuration.")
@@ -84,10 +84,28 @@ def main(
 
 
 @app.command()
-def run(ctx: typer.Context) -> None:
+def run(
+    ctx: typer.Context,
+    echo: Annotated[
+        bool, typer.Option("--echo", help="Mirror status and streamed answers to stdout")
+    ] = False,
+) -> None:
     """Start the assistant."""
-    _load(ctx)
-    typer.echo("not wired yet (arrives with the assistant-flow change)")
+    settings = _load(ctx)
+    from cluelee.app import run as run_app
+
+    raise typer.Exit(run_app(settings, echo))
+
+
+@app.command()
+def stop() -> None:
+    """Quit a running Cluelee."""
+    from cluelee.app import send_stop
+
+    if not send_stop():
+        typer.echo("Cluelee is not running", err=True)
+        raise typer.Exit(1)
+    typer.echo("stop requested")
 
 
 @config_app.command("show")
@@ -100,7 +118,8 @@ def config_show(ctx: typer.Context) -> None:
 @app.command()
 def doctor(ctx: typer.Context) -> None:
     """Check configuration and the environment."""
-    _load(ctx)
+    settings = _load(ctx)
+    typer.echo(f"ok   config: valid (model {settings.llm.model})")
     failed = False
     for check in _doctor_checks():
         ok, detail = check.run()

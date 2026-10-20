@@ -1,0 +1,9 @@
+<transcript>
+[00:00] them: Thanks for joining.
+[00:03] me: Happy to be here.
+[01:05] them: How would you reverse a linked list?
+</transcript>
+
+A screenshot of the user's screen is attached.
+
+Answer the most recent question or request now.
