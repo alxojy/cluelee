@@ -19,5 +19,5 @@
 ## 4. E2E verification
 
 - [x] 4.1 `make verify` passes; paste tail into PR
-- [ ] 4.2 Live (needs Screen Recording for the terminal): `uv run cluelee overlay verify-hidden` exits 0 for both capture paths; paste output
+- [x] 4.2 Live (needs Screen Recording for the terminal): `uv run cluelee overlay verify-hidden` exits 0 for both capture paths; paste output
 - [ ] 4.3 Live manual matrix while `uv run cluelee overlay demo` runs: QuickTime screen recording, Zoom "share entire screen" test meeting, Chrome Google Meet share, ⌘⇥, Mission Control, full-screen Safari on another Space, typing in TextEdit during streaming. Record pass/fail per row in the PR with screenshots of each capture. Any capture showing the overlay is an escalation to the coordinator, not a TODO
