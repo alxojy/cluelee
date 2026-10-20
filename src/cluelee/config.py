@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 import keyring
 import keyring.errors
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -20,7 +20,7 @@ from pydantic_settings import (
 
 DEFAULT_CONFIG_PATH = Path.home() / ".config" / "cluelee" / "config.toml"
 KEYCHAIN_SERVICE = "cluelee"
-ENGINES = ("mlx-whisper", "faster-whisper")
+ENGINES = ("mlx-whisper", "faster-whisper", "deepgram", "openai")
 # Providers that need no API key.
 KEYLESS_PROVIDERS = ("ollama",)
 
@@ -37,45 +37,79 @@ class _Section(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+TriggerActionName = Literal[
+    "answer", "toggle_overlay", "clear", "scroll_up", "scroll_down", "quit", "none"
+]
+
+
 class LLMConfig(_Section):
     model: str = "anthropic/claude-sonnet-5-5"  # <provider>/<model-id>
     api_base: str | None = None
     max_tokens: int = 1024
-    system_prompt: str = (
-        "You are a discreet real-time meeting assistant. Using the transcript, answer "
-        "the most recent question or give the most useful next thing to say. Be brief."
-    )
+    fallback_models: list[str] = []
+    first_token_timeout_s: float = 15
+    idle_timeout_s: float = 30
+    vision: Literal["auto", "on", "off"] = "auto"
 
 
 class TranscriptionConfig(_Section):
-    engine: Literal["mlx-whisper", "faster-whisper"] = "mlx-whisper"
-    model: str = "mlx-community/whisper-small-mlx"
+    engine: Literal["mlx-whisper", "faster-whisper", "deepgram", "openai"] = "mlx-whisper"
+    # Engine-specific model id; None picks the engine's default.
+    model: str | None = None
     language: str | None = None
+    context_minutes: float = 10
 
 
 class AudioConfig(_Section):
-    capture_mic: bool = True
-    capture_system: bool = True
+    mic_enabled: bool = True
+    mic_device: str | None = None  # None = system default input
+    system_enabled: bool = True
 
 
-class HotkeysConfig(_Section):
-    answer: str = "brightness_up"
-    toggle_overlay: str = "brightness_down"
-    clear: str = "cmd+shift+backspace"
-    scroll_up: str = "cmd+shift+up"
-    scroll_down: str = "cmd+shift+down"
+class ChordsConfig(_Section):
+    """Fallback chords per action; "" disables one."""
+
+    answer: str = "cmd+enter"
+    toggle_overlay: str = "cmd+backslash"
+    clear: str = "cmd+shift+k"
+    scroll_up: str = "cmd+up"
+    scroll_down: str = "cmd+down"
     quit: str = "cmd+shift+q"
 
 
+class HotkeysConfig(_Section):
+    brightness_up: TriggerActionName = "answer"
+    brightness_down: TriggerActionName = "toggle_overlay"
+    swallow: bool = True
+    debounce_ms: int = 250
+    chords: ChordsConfig = ChordsConfig()
+
+
 class OverlayConfig(_Section):
-    opacity: float = 0.9
+    opacity: float = Field(0.9, ge=0.1, le=1.0)
     width: int = 420
+    max_height: int = 600
     font_size: int = 14
-    hide_from_capture: bool = True
+    click_through: bool = False
+    level: Literal["floating", "screensaver"] = "screensaver"
 
 
 class ScreenConfig(_Section):
-    include_screenshot: bool = False
+    mode: Literal["off", "image", "ocr", "auto"] = "auto"
+    max_edge_px: int = 1568
+
+
+class AnswerConfig(_Section):
+    # Built-in profile name (general, interview, sales, meeting) or a path to a Markdown file.
+    profile: str = "general"
+    context_file: Path | None = None
+    instructions: str | None = None
+    transcript_minutes: float = 5
+    history_turns: int = 3
+
+
+class AppConfig(_Section):
+    launch_at_login: bool = False
 
 
 class PrivacyConfig(_Section):
@@ -93,6 +127,8 @@ class Settings(BaseSettings):
     hotkeys: HotkeysConfig = HotkeysConfig()
     overlay: OverlayConfig = OverlayConfig()
     screen: ScreenConfig = ScreenConfig()
+    answer: AnswerConfig = AnswerConfig()
+    app: AppConfig = AppConfig()
     privacy: PrivacyConfig = PrivacyConfig()
 
     @classmethod
