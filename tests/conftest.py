@@ -1,6 +1,10 @@
 import os
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+
+from cluelee import config
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -13,7 +17,15 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 @pytest.fixture(autouse=True)
-def _isolate_env(monkeypatch: pytest.MonkeyPatch) -> None:
+def _isolate_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    """Keep the developer's real config, secrets.ini, API-key env vars and Keychain out of tests."""
     for key in list(os.environ):
-        if key.startswith("CLUELEE_"):
+        if key.startswith("CLUELEE_") or key.endswith("_API_KEY"):
             monkeypatch.delenv(key)
+    missing = tmp_path / "isolated-config" / "config.toml"
+    monkeypatch.setattr(config, "DEFAULT_CONFIG_PATH", missing)
+    monkeypatch.setenv("CLUELEE_SECRETS_FILE", str(tmp_path / "isolated-secrets.ini"))
+    monkeypatch.setattr(config.keyring, "get_password", lambda *_: None)
+    token = config._config_path.set(missing)
+    yield
+    config._config_path.reset(token)
