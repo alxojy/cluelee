@@ -106,8 +106,8 @@ def test_config_show_bad_config_exits(tmp_path: Path) -> None:
 
 
 def test_run_and_doctor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # doctor checks from feature packages must not depend on this machine's permissions
-    monkeypatch.setattr("cluelee.trigger.permissions.accessibility_trusted", lambda: True)
+    # Feature doctor checks probe this machine's permissions; each feature tests its own.
+    monkeypatch.setattr("cluelee.cli._doctor_checks", lambda: [])
     base = ["--config", str(tmp_path / "none.toml")]
     assert "not wired yet" in CliRunner().invoke(app, [*base, "run"]).output
     assert CliRunner().invoke(app, [*base, "doctor"]).exit_code == 0
