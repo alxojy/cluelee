@@ -23,7 +23,9 @@ PLIST = {
     "CFBundleVersion": "0.1.0",
     "LSUIElement": True,  # accessory app: no Dock icon, no menu bar
     "LSMinimumSystemVersion": "14.0",
-    "NSMicrophoneUsageDescription": "Cluelee transcribes your microphone so it knows what you said.",
+    "NSMicrophoneUsageDescription": (
+        "Cluelee transcribes your microphone so it knows what you said."
+    ),
     "NSScreenCaptureUsageDescription": (
         "Cluelee captures other participants' audio and your screen as context for answers."
     ),
