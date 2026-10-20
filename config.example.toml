@@ -1,0 +1,38 @@
+# Copy to ~/.config/cluelee/config.toml. Every setting is shown with its default.
+# API keys do NOT go here: use ANTHROPIC_API_KEY etc. or `cluelee secrets set <provider>`.
+# Any setting can be overridden by env, e.g. CLUELEE_LLM__MODEL=deepseek/deepseek-chat.
+
+[llm]
+# model = "anthropic/claude-sonnet-5-5"   # <provider>/<model-id>, e.g. deepseek/deepseek-chat, openai/gpt-4o
+# api_base = "http://localhost:11434"     # for ollama / OpenAI-compatible endpoints
+# max_tokens = 1024
+# system_prompt = "..."
+
+[transcription]
+# engine = "mlx-whisper"                  # mlx-whisper | faster-whisper
+# model = "mlx-community/whisper-small-mlx"
+# language = "en"
+
+[audio]
+# capture_mic = true
+# capture_system = true
+
+[hotkeys]
+# answer = "brightness_up"
+# toggle_overlay = "brightness_down"
+# clear = "cmd+shift+backspace"
+# scroll_up = "cmd+shift+up"
+# scroll_down = "cmd+shift+down"
+# quit = "cmd+shift+q"
+
+[overlay]
+# opacity = 0.9
+# width = 420
+# font_size = 14
+# hide_from_capture = true
+
+[screen]
+# include_screenshot = false
+
+[privacy]
+# save_sessions = false                   # true persists transcripts/answers to disk

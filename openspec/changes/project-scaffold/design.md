@@ -22,7 +22,7 @@ Every needed macOS API — `NSPanel.sharingType`, `CGEventTap`, ScreenCaptureKit
 ### Layout
 ```
 src/cluelee/
-  core/types.py    # TranscriptSegment, Transcript, ScreenImage, TriggerEvent, Prompt, AnswerChunk
+  core/types.py    # TranscriptSegment, Transcript, ScreenImage(image: JPEG bytes, width, height, display_id, ocr_text), TriggerEvent, Prompt(system, user, image), AnswerChunk
   core/ports.py    # typing.Protocol for each port (below)
   core/events.py   # thread-safe pub/sub bus; UI-thread dispatch hook
   core/fakes.py    # FakeLLM, FakeAudioSource, FakeTranscriber, FakeTrigger, FakeOverlay, FakeScreen
@@ -41,8 +41,8 @@ All third-party dependencies are added here up front (no `uv.lock` merge conflic
 - `AudioSource.start(on_frames: Callable[[AudioFrames], None]) / stop()`; `AudioFrames` = 16 kHz mono float32 + `channel: Literal["mic","system"]` + monotonic timestamp
 - `Transcriber.feed(frames) / segments() -> AsyncIterator[TranscriptSegment]`
 - `TriggerSource.start(on_trigger: Callable[[TriggerEvent], None]) / stop()`; `TriggerEvent.action: Literal["answer","toggle_overlay","clear","scroll_up","scroll_down","quit"]`
-- `Overlay.show() / hide() / set_status(str) / begin_answer() / append(str) / end_answer()` — must be called on the main thread; the bus provides `call_on_main`.
-- `ScreenCapturer.capture() -> ScreenImage | None`
+- `Overlay.show() / hide() / toggle() / scroll("up"|"down") / set_status(str) / begin_answer() / append(str) / end_answer()` — must be called on the main thread; the bus provides `call_on_main`.
+- `async ScreenCapturer.capture() -> ScreenImage | None`
 
 Changing a port after this merges requires a dedicated change, not an edit inside a feature change.
 
