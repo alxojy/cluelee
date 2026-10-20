@@ -28,6 +28,10 @@
         overflow-x: auto; }
   pre code { background: none; padding: 0; }
   pre code.hljs { background: none; padding: 0; }
+  .tl { margin: 0 0 .35em; }
+  .tl .who { font-size: .8em; opacity: .6; margin-right: 6px; text-transform: uppercase; }
+  .tl.me .who { color: #8ab4ff; }
+  .tl.them .who { color: #9be3a8; }
   #content::-webkit-scrollbar { width: 6px; }
   #content::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 3px; }
 </style>
@@ -67,11 +71,47 @@
     return content.scrollHeight - content.scrollTop - content.clientHeight < NEAR_BOTTOM_PX;
   }
 
+  // Transcript: all lines kept (capped); "listening" shows the last LISTEN_LINES under the
+  // status line while no answer is shown; the transcript view shows everything.
+  var lines = [];
+  var showTranscript = false;
+  var MAX_LINES = 500;
+  var LISTEN_LINES = 3;
+
+  function linesHtml(list) {
+    return list.map(function (l) {
+      var who = l.who === "me" ? "me" : "them";
+      return '<div class="tl ' + who + '"><span class="who">' + escapeHtml(l.who) + "</span>" +
+        escapeHtml(l.text) + "</div>";
+    }).join("");
+  }
+
   function renderNow() {
     pending = false;
     var follow = atBottom();
-    content.innerHTML = marked.parse(buf);
-    if (follow) content.scrollTop = content.scrollHeight;
+    if (showTranscript) {
+      content.innerHTML = linesHtml(lines);
+      if (follow) content.scrollTop = content.scrollHeight;
+    } else if (buf) {
+      content.innerHTML = marked.parse(buf);
+      if (follow) content.scrollTop = content.scrollHeight;
+    } else {
+      content.innerHTML = linesHtml(lines.slice(-LISTEN_LINES));
+      content.scrollTop = content.scrollHeight;
+    }
+  }
+
+  function addTranscript(who, text) {
+    lines.push({ who: who, text: text });
+    if (lines.length > MAX_LINES) lines.splice(0, lines.length - MAX_LINES);
+    schedule();
+  }
+  function clearTranscript() { lines = []; schedule(); }
+  function toggleTranscript() {
+    showTranscript = !showTranscript;
+    // Entering the transcript starts at the newest line; leaving restores the answer's top.
+    renderNow();
+    content.scrollTop = showTranscript ? content.scrollHeight : 0;
   }
 
   function schedule() {
@@ -82,9 +122,10 @@
     setTimeout(function () { if (pending) renderNow(); }, 50);
   }
 
-  function beginAnswer() { buf = ""; content.innerHTML = ""; content.scrollTop = 0; }
+  function beginAnswer() { buf = ""; content.innerHTML = ""; content.scrollTop = 0; schedule(); }
   function appendChunk(s) { buf += s; schedule(); }
   function endAnswer() { renderNow(); }
+  function transcriptHTML() { return linesHtml(lines); }
   function setStatus(text, model, isError) {
     var el = document.getElementById("status-text");
     el.textContent = text;

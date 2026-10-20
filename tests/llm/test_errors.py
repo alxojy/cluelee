@@ -56,6 +56,29 @@ def test_mapping_and_no_secret_leak(kind: ErrorKind) -> None:
     assert SECRET not in err.message and SECRET not in str(err)
 
 
+GROQ_429 = (
+    "GroqException - Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_x` "
+    "service tier `on_demand` on tokens per minute (TPM): Limit 6000, Used 5900. Please try "
+    "again in 3s. Need more tokens? Upgrade to Dev Tier today at "
+    "https://console.groq.com/settings/billing"
+)
+
+
+def test_groq_429_is_rate_limit_not_billing() -> None:
+    exc = litellm.exceptions.RateLimitError(GROQ_429, "groq", "groq/qwen/qwen3.8-27b")
+    assert to_llm_error(exc, "groq/qwen/qwen3.8-27b").kind == "rate_limit"
+
+
+def test_openai_no_credits_is_billing() -> None:
+    exc = litellm.exceptions.RateLimitError(
+        "You exceeded your current quota, please check your plan and billing details. "
+        "insufficient_quota: no credits remaining",
+        "openai",
+        "openai/gpt-5",
+    )
+    assert to_llm_error(exc, "openai/gpt-5").kind == "billing"
+
+
 def test_asyncio_timeout_is_timeout() -> None:
     assert to_llm_error(TimeoutError(), MODEL).kind == "timeout"
 

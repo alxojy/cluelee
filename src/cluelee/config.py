@@ -39,7 +39,14 @@ class _Section(BaseModel):
 
 
 TriggerActionName = Literal[
-    "answer", "toggle_overlay", "clear", "scroll_up", "scroll_down", "quit", "none"
+    "answer",
+    "toggle_overlay",
+    "toggle_transcript",
+    "clear",
+    "scroll_up",
+    "scroll_down",
+    "quit",
+    "none",
 ]
 
 
@@ -74,6 +81,7 @@ class ChordsConfig(_Section):
 
     answer: str = "cmd+enter"
     toggle_overlay: str = "cmd+backslash"
+    toggle_transcript: str = "cmd+shift+t"
     clear: str = "cmd+shift+k"
     scroll_up: str = "cmd+up"
     scroll_down: str = "cmd+down"
@@ -100,6 +108,8 @@ class OverlayConfig(_Section):
 class ScreenConfig(_Section):
     mode: Literal["off", "image", "ocr", "auto"] = "auto"
     max_edge_px: int = 1568
+    # In `auto` mode, providers whose models get OCR text instead of an image (slow vision).
+    prefer_text_for: list[str] = ["groq"]
 
 
 class AnswerConfig(_Section):

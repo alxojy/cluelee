@@ -131,6 +131,17 @@ class WebOverlay:
     def end_answer(self) -> None:
         self._js("endAnswer")
 
+    # -- transcript (optional capability, not part of the frozen `Overlay` port) -----------
+
+    def add_transcript(self, who: str, text: str) -> None:
+        self._js("addTranscript", who, text)
+
+    def clear_transcript(self) -> None:
+        self._js("clearTranscript")
+
+    def toggle_transcript(self) -> None:
+        self._js("toggleTranscript")
+
 
 def run_on_main_default() -> Callable[[Callable[[], None]], None]:
     from PyObjCTools import AppHelper

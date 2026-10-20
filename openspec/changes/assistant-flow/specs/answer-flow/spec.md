@@ -13,6 +13,9 @@ When an `answer` action fires, the system SHALL gather the transcript from the l
 - **WHEN** the remote speaker says "How would you reverse a linked list?" and the user presses brightness-up
 - **THEN** the overlay appears and streams an answer to that question
 
+### Requirement: Transcript visibility
+`cluelee run --echo` SHALL print each finalised transcript segment as `[HH:MM:SS] them: text` or `[HH:MM:SS] me: text` as it arrives, and the overlay SHALL show the live transcript (see stealth-overlay). Audio older than `answer.transcript_minutes` SHALL be ignored when answering.
+
 ### Requirement: Responsive feedback
 The overlay SHALL show `Thinking…` within 150 ms of the trigger, and the first answer text SHALL appear as soon as the model emits it.
 

@@ -59,6 +59,13 @@ The overlay SHALL respond to `toggle_overlay`, `scroll_up` and `scroll_down` act
 - **WHEN** the overlay is visible and `toggle_overlay` fires twice
 - **THEN** it hides, then reappears showing the same answer
 
+### Requirement: Live transcript view
+While no answer is shown the overlay SHALL display the last 3 transcript lines under the status line, updating as segments arrive. A `toggle_transcript` action SHALL switch the overlay body between the current answer and the full rolling transcript (scrollable, newest at the bottom, following new lines unless the user scrolled up). Transcript text SHALL be HTML-escaped.
+
+#### Scenario: Toggle transcript
+- **WHEN** an answer is shown and `toggle_transcript` fires
+- **THEN** the full transcript is shown, and firing it again shows the answer again
+
 ### Requirement: Position, size and appearance are configurable
 The overlay SHALL be draggable by its status line, SHALL restore its last position on launch (clamped onto a connected display), and SHALL honour `overlay.opacity`, `overlay.width`, `overlay.max_height` and `overlay.click_through`.
 

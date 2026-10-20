@@ -12,3 +12,8 @@ def test_docs_config_snippet_parses() -> None:
     assert block is not None
     screen = tomllib.loads(block.group(1))["screen"]
     assert ScreenConfig(**screen).mode == "auto"
+
+
+def test_docs_mention_prefer_text_for() -> None:
+    assert ScreenConfig().prefer_text_for == ["groq"]
+    assert "prefer_text_for" in DOC.read_text()

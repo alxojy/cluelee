@@ -23,8 +23,16 @@ ErrorKind = Literal[
 ]
 
 # Substrings that mark a provider's "out of credits" rate-limit response. Matched against the
-# exception text only; the text itself is never shown.
-_BILLING_MARKERS = ("insufficient_quota", "no credits", "credits remaining", "billing")
+# exception text only; the text itself is never shown. Plain rate limits (HTTP 429) often
+# mention "billing" or "upgrade" (e.g. Groq's tier hint), so those words are not markers.
+_BILLING_MARKERS = (
+    "insufficient_quota",
+    "no credits",
+    "credits remaining",
+    "out of credits",
+    "exceeded your current quota",
+    "credit balance",
+)
 
 
 class LLMError(Exception):

@@ -93,6 +93,7 @@ def test_debounce_window() -> None:
     [
         (36, CMD, "answer"),
         (42, CMD, "toggle_overlay"),
+        (17, CMD | SHIFT, "toggle_transcript"),
         (40, CMD | SHIFT, "clear"),
         (126, CMD, "scroll_up"),
         (125, CMD, "scroll_down"),

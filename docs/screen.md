@@ -11,12 +11,16 @@ to disk unless you enable `privacy.save_sessions`).
 [screen]
 mode = "auto"        # off | image | ocr | auto
 max_edge_px = 1568   # long edge of the captured image
+prefer_text_for = ["groq"]  # auto mode sends OCR text instead of an image for these providers
 ```
 
 - `off`: no capture; Screen Recording permission is not needed.
 - `image`: send the downscaled screenshot (needs a vision model).
 - `ocr`: extract the text on-device (Apple Vision) and send only text.
-- `auto`: image for vision-capable models, OCR text otherwise.
+- `auto`: image for vision-capable models, OCR text otherwise. Providers listed in
+  `screen.prefer_text_for` (default `["groq"]`) always get OCR text in `auto` mode, because
+  image requests to Groq models were observed timing out at 15 s. Set it to `[]` to send images
+  to Groq anyway; an explicit `mode = "image"` always sends the image.
 
 ## Permission
 

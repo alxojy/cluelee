@@ -24,6 +24,7 @@ _ACTIONS = frozenset(get_args(TriggerAction))
 CHORD_ACTIONS: tuple[TriggerAction, ...] = (
     "answer",
     "toggle_overlay",
+    "toggle_transcript",
     "clear",
     "scroll_up",
     "scroll_down",

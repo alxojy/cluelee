@@ -22,7 +22,7 @@ from typing import Any, Literal, TextIO
 
 import structlog
 
-from cluelee.config import Settings
+from cluelee.config import Settings, provider_of
 from cluelee.core.ports import (
     AudioSource,
     LLMProvider,
@@ -32,7 +32,7 @@ from cluelee.core.ports import (
 )
 from cluelee.core.types import ScreenImage
 from cluelee.flow.answer import AnswerFlow
-from cluelee.transcribe.buffer import TranscriptBuffer
+from cluelee.transcribe.buffer import TranscriptBuffer, label
 
 log = structlog.get_logger()
 
@@ -206,6 +206,23 @@ class EchoOverlay:
         print(file=self._out, flush=True)
         self._inner.end_answer()
 
+    def add_transcript(self, who: str, text: str) -> None:
+        stamp = time.strftime("%H:%M:%S", time.localtime(self._clock()))
+        self._say(f"[{stamp}] {who}: {text}")
+        forward = getattr(self._inner, "add_transcript", None)
+        if forward is not None:
+            forward(who, text)
+
+    def clear_transcript(self) -> None:
+        forward = getattr(self._inner, "clear_transcript", None)
+        if forward is not None:
+            forward()
+
+    def toggle_transcript(self) -> None:
+        forward = getattr(self._inner, "toggle_transcript", None)
+        if forward is not None:
+            forward()
+
 
 class App:
     def __init__(
@@ -222,7 +239,7 @@ class App:
         self.flow: AnswerFlow | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
-        self._consumer: Any = None
+        self._consumer: asyncio.Task[None] | None = None
         self._stopped = False
 
     def start(self) -> None:
@@ -239,12 +256,12 @@ class App:
             overlay=self.ports.overlay,
             config=self.settings.answer,
             transcript=self.buffer.snapshot,
-            clear_transcript=self.buffer.clear,
+            clear_transcript=self._clear_transcript,
             screen=self.ports.screen,
             idle_status=f"Listening · {model}",
             on_quit=self.request_quit,
         )
-        self._consumer = asyncio.run_coroutine_threadsafe(self._consume(), loop)
+        asyncio.run_coroutine_threadsafe(self._spawn_consumer(), loop).result(timeout=5.0)
         overlay = self.ports.overlay
         overlay.show()
         overlay.set_status(f"Listening · {model}")
@@ -255,12 +272,25 @@ class App:
             overlay.set_status(f"audio error: {e}")
         self.ports.trigger.start(self.flow.handle_trigger)
 
+    async def _spawn_consumer(self) -> None:
+        self._consumer = asyncio.get_running_loop().create_task(self._consume())
+
     async def _consume(self) -> None:
+        # Overlay transcript methods are optional capabilities (the `Overlay` port is frozen).
+        add = getattr(self.ports.overlay, "add_transcript", None)
         try:
             async for segment in self.ports.transcriber.segments():
                 self.buffer.add(segment)
+                if add is not None and segment.final:
+                    add(label(segment), segment.text)
         except Exception:
             log.exception("transcription.stopped")
+
+    def _clear_transcript(self) -> None:
+        self.buffer.clear()
+        clear = getattr(self.ports.overlay, "clear_transcript", None)
+        if clear is not None:
+            clear()
 
     def request_quit(self) -> None:
         """Ask the main loop to end (safe from any thread)."""
@@ -272,17 +302,20 @@ class App:
             return
         self._stopped = True
         self.ports.trigger.stop()
-        self.ports.audio.stop()
+        self.ports.audio.stop()  # no new frames from here on
+        if self._loop is not None:
+            # Cancel and await the consumer (and any answer) while the loop is still running, so
+            # silero/torch is never entered during interpreter teardown.
+            try:
+                asyncio.run_coroutine_threadsafe(self._shutdown_tasks(), self._loop).result(
+                    timeout=5.0
+                )
+            except Exception:
+                log.warning("app.shutdown_incomplete")
         close = getattr(self.ports.transcriber, "close", None)
         if close is not None:
             close()
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(self._cancel_all)
-            if self._consumer is not None:
-                try:
-                    self._consumer.result(timeout=2.0)
-                except Exception:
-                    pass
             self._loop.call_soon_threadsafe(self._loop.stop)
         if self._thread is not None:
             self._thread.join(timeout=2.0)
@@ -290,9 +323,13 @@ class App:
             self._loop.close()
         self.ports.overlay.hide()
 
-    def _cancel_all(self) -> None:
+    async def _shutdown_tasks(self) -> None:
+        if self._consumer is not None:
+            self._consumer.cancel()
         if self.flow is not None:
-            self.flow.cancel()
+            await self.flow.aclose()
+        if self._consumer is not None:
+            await asyncio.gather(self._consumer, return_exceptions=True)
 
 
 # -- real ports -------------------------------------------------------------------------
@@ -308,7 +345,7 @@ def build_ports(settings: Settings, echo: bool = False) -> Ports:
     from cluelee.overlay.panel import OverlayOptions
     from cluelee.overlay.render import WebOverlay
     from cluelee.screen.capture import SCKScreenCapturer
-    from cluelee.screen.context import ScreenContext
+    from cluelee.screen.context import ScreenContext, wants_image
     from cluelee.transcribe.engines import create_engine
     from cluelee.transcribe.pipeline import SegmentTranscriber
     from cluelee.trigger.event_tap import EventTapTrigger
@@ -324,7 +361,11 @@ def build_ports(settings: Settings, echo: bool = False) -> Ports:
         settings.screen.mode,
         on_unavailable=lambda message: log.warning("screen.unavailable", message=message),
     )
-    vision = model_accepts_images(settings.llm.model, settings.llm.vision)
+    vision = wants_image(
+        model_accepts_images(settings.llm.model, settings.llm.vision),
+        provider_of(settings.llm.model),
+        settings.screen.prefer_text_for,
+    )
     return Ports(
         audio=build_audio_source(settings, lambda e: log.warning("audio.permission", error=str(e))),
         transcriber=SegmentTranscriber(create_engine(t.engine, t.model, t.language)),

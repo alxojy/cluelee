@@ -156,6 +156,24 @@ async def test_overlay_actions(action: str, call: str):
     assert overlay.calls == [call]
 
 
+async def test_toggle_transcript_reaches_overlay_that_supports_it():
+    from cluelee.core.fakes import FakeOverlay
+
+    class TranscriptOverlay(FakeOverlay):
+        def toggle_transcript(self) -> None:
+            self.calls.append("toggle_transcript")
+
+    flow, overlay = make_flow(overlay=TranscriptOverlay())
+    flow.handle_trigger(TriggerEvent("toggle_transcript"))
+    assert overlay.calls == ["toggle_transcript"]
+
+
+async def test_toggle_transcript_is_ignored_by_plain_overlay():
+    flow, overlay = make_flow()
+    flow.handle_trigger(TriggerEvent("toggle_transcript"))
+    assert overlay.calls == []
+
+
 async def test_quit_action_calls_back():
     quits: list[bool] = []
     flow, _ = make_flow()
