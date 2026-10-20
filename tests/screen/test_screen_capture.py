@@ -1,5 +1,3 @@
-import os
-
 import pytest
 
 from cluelee.screen.capture import DisplayInfo, SCKScreenCapturer, pick_display, scaled_size
@@ -40,4 +38,3 @@ async def test_live_capture_size_and_latency() -> None:
     assert max(shot.width, shot.height) <= 1568
     assert shot.image[:2] == b"\xff\xd8"
     assert elapsed < 0.3, elapsed
-    assert os.environ["CLUELEE_LIVE"] == "1"

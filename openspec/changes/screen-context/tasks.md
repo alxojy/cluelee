@@ -18,4 +18,4 @@
 ## 4. E2E verification
 
 - [x] 4.1 `make verify` passes; paste tail into PR
-- [ ] 4.2 Live (needs Screen Recording): open a code file in an editor, run `uv run cluelee screen test --out /tmp/cap.jpg`; attach the image and OCR output to the PR with the measured latency (overlay exclusion is checked end-to-end in `assistant-flow`)
+- [x] 4.2 Live (needs Screen Recording): open a code file in an editor, run `uv run cluelee screen test --out /tmp/cap.jpg`; attach the image and OCR output to the PR with the measured latency (overlay exclusion is checked end-to-end in `assistant-flow`)
