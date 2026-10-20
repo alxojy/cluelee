@@ -6,3 +6,6 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+
+# Local API keys (see secrets.example.ini). Never commit.
+secrets.ini

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import configparser
 import contextvars
 import os
 import tomllib
@@ -178,7 +179,7 @@ def load_config(path: Path | None = None) -> Settings:
         for key in _find_api_keys(raw):
             raise ConfigError(
                 f"{path}: '{key}' is not allowed in the config file. Set the provider's "
-                "environment variable (e.g. ANTHROPIC_API_KEY) or run "
+                "environment variable (e.g. GEMINI_API_KEY), secrets.ini, or "
                 "`cluelee secrets set <provider>` instead."
             )
     token = _config_path.set(path)
@@ -198,11 +199,47 @@ def api_key_env_name(provider: str) -> str:
     return f"{provider.upper().replace('-', '_')}_API_KEY"
 
 
+SECRETS_FILE_NAME = "secrets.ini"
+
+
+def secrets_file() -> Path | None:
+    """`$CLUELEE_SECRETS_FILE`, else the nearest `secrets.ini` in the working directory or a
+    parent (a git-ignored file in the repo), else `~/.config/cluelee/secrets.ini`."""
+    override = os.environ.get("CLUELEE_SECRETS_FILE")
+    if override:
+        return Path(override).expanduser()
+    for d in (Path.cwd(), *Path.cwd().parents):
+        if (d / SECRETS_FILE_NAME).is_file():
+            return d / SECRETS_FILE_NAME
+    fallback = DEFAULT_CONFIG_PATH.parent / SECRETS_FILE_NAME
+    return fallback if fallback.is_file() else None
+
+
+def _file_secret(provider: str) -> str | None:
+    path = secrets_file()
+    if path is None or not path.is_file():
+        return None
+    parser = configparser.ConfigParser()
+    try:
+        parser.read(path)
+    except configparser.Error as e:
+        # The error text can echo file contents, so report only the location.
+        line = getattr(e, "lineno", "?")
+        raise ConfigError(f"{path} is not a valid INI file (line {line})") from None
+    value = parser.get("keys", provider, fallback="").strip()
+    return value or None
+
+
 def get_secret(provider: str) -> tuple[str | None, str]:
-    """Return (key, source) with source in {'env', 'keychain', 'missing'}; env wins."""
+    """Return (key, source) with source in {'env', 'file', 'keychain', 'missing'}.
+
+    Precedence: env var, then secrets.ini, then the Keychain."""
     value = os.environ.get(api_key_env_name(provider))
     if value:
         return value, "env"
+    value = _file_secret(provider)
+    if value:
+        return value, "file"
     try:
         value = keyring.get_password(KEYCHAIN_SERVICE, provider)
     except keyring.errors.KeyringError:
