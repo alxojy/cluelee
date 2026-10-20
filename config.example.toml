@@ -3,36 +3,60 @@
 # Any setting can be overridden by env, e.g. CLUELEE_LLM__MODEL=deepseek/deepseek-chat.
 
 [llm]
-# model = "anthropic/claude-sonnet-5-5"   # <provider>/<model-id>, e.g. deepseek/deepseek-chat, openai/gpt-4o
+# model = "anthropic/claude-sonnet-5-5"   # <provider>/<model-id>, e.g. deepseek/deepseek-chat, ollama/llama3.3
 # api_base = "http://localhost:11434"     # for ollama / OpenAI-compatible endpoints
 # max_tokens = 1024
-# system_prompt = "..."
+# fallback_models = []                    # tried in order if no first token in time
+# first_token_timeout_s = 15
+# idle_timeout_s = 30
+# vision = "auto"                         # auto | on | off
 
 [transcription]
-# engine = "mlx-whisper"                  # mlx-whisper | faster-whisper
-# model = "mlx-community/whisper-small-mlx"
+# engine = "mlx-whisper"                  # mlx-whisper | faster-whisper | deepgram | openai
+# model = ""                              # engine-specific; unset = engine default
 # language = "en"
+# context_minutes = 10                    # rolling transcript window
 
 [audio]
-# capture_mic = true
-# capture_system = true
+# mic_enabled = true
+# mic_device = ""                         # unset = system default input
+# system_enabled = true                   # other call participants (needs Screen Recording)
 
 [hotkeys]
-# answer = "brightness_up"
-# toggle_overlay = "brightness_down"
-# clear = "cmd+shift+backspace"
-# scroll_up = "cmd+shift+up"
-# scroll_down = "cmd+shift+down"
+# brightness_up = "answer"                # answer | toggle_overlay | clear | scroll_up | scroll_down | quit | none
+# brightness_down = "toggle_overlay"
+# swallow = true                          # keep brightness unchanged when a mapped key fires
+# debounce_ms = 250
+
+[hotkeys.chords]                          # "" disables a chord
+# answer = "cmd+enter"
+# toggle_overlay = "cmd+backslash"
+# clear = "cmd+shift+k"
+# scroll_up = "cmd+up"
+# scroll_down = "cmd+down"
 # quit = "cmd+shift+q"
 
 [overlay]
 # opacity = 0.9
 # width = 420
+# max_height = 600
 # font_size = 14
-# hide_from_capture = true
+# click_through = false
+# level = "screensaver"                   # floating | screensaver (screensaver also covers full-screen apps)
 
 [screen]
-# include_screenshot = false
+# mode = "auto"                           # off | image | ocr | auto (image for vision models, else OCR text)
+# max_edge_px = 1568
+
+[answer]
+# profile = "general"                     # general | interview | sales | meeting | path/to/profile.md
+# context_file = "~/resume.md"
+# instructions = ""
+# transcript_minutes = 5
+# history_turns = 3
+
+[app]
+# launch_at_login = false
 
 [privacy]
 # save_sessions = false                   # true persists transcripts/answers to disk

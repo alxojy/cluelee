@@ -43,6 +43,30 @@ def test_unknown_engine(tmp_path: Path) -> None:
     assert "transcription.engine" in msg and "'foo'" in msg and "mlx-whisper" in msg
 
 
+def test_feature_sections(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    p = write(
+        tmp_path,
+        '[transcription]\nengine = "deepgram"\n'
+        "[audio]\nmic_enabled = false\n"
+        '[hotkeys]\nbrightness_down = "clear"\n'
+        '[hotkeys.chords]\nanswer = ""\n'
+        '[screen]\nmode = "ocr"\n'
+        '[answer]\nprofile = "interview"\n',
+    )
+    monkeypatch.setenv("CLUELEE_HOTKEYS__CHORDS__QUIT", "cmd+alt+q")
+    s = load_config(p)
+    assert s.transcription.engine == "deepgram"
+    assert s.audio.mic_enabled is False
+    assert s.hotkeys.brightness_up == "answer" and s.hotkeys.brightness_down == "clear"
+    assert s.hotkeys.chords.answer == "" and s.hotkeys.chords.quit == "cmd+alt+q"
+    assert s.screen.mode == "ocr" and s.answer.profile == "interview"
+
+
+def test_unknown_key_rejected(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="overlay.opaque"):
+        load_config(write(tmp_path, "[overlay]\nopaque = 1\n"))
+
+
 def test_api_key_in_file_rejected(tmp_path: Path) -> None:
     p = write(tmp_path, '[llm]\napi_key = "sk-abc"\n')
     with pytest.raises(ConfigError, match="cluelee secrets set"):
